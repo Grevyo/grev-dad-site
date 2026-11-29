@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the Worker for one environment (production or pbe).
+# Deploys the production Worker (called by .github/workflows/deploy-production.yml).
 #
 # Cloud saves need the R2 bucket bound as GREV_HOME_SAVES. The deploy always tries with the bucket
 # first: Cloudflare accepts the binding whenever the bucket exists, even if this API token can't

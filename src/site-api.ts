@@ -39,7 +39,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
 
 async function sessionSummary(env: SiteEnv, user: User) {
   const [identity, requests, unread, link] = await Promise.all([
-    readCanonicalIdentity(env.DB as unknown as IdentityDatabase, user.id, null),
+    readCanonicalIdentity(env.DB as unknown as IdentityDatabase, user.id),
     env.DB.prepare(`SELECT COUNT(*) AS count FROM grev_home_friend_requests WHERE recipient_user_id=? AND status='pending'`)
       .bind(user.id).first<{ count: number }>(),
     env.DB.prepare(`SELECT COALESCE(SUM((SELECT COUNT(*) FROM chat_messages m WHERE m.room_id=r.id AND m.sender_user_id<>?

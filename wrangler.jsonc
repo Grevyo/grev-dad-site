@@ -22,25 +22,6 @@
     "bucket_name": "grev-dad-saves-dev"
   }],
   "env": {
-    "pbe": {
-      "name": "grev-dad-pbe",
-      "routes": [{
-        "pattern": "pbe.grev.dad",
-        "custom_domain": true
-      }],
-      "triggers": { "crons": [] },
-      "vars": { "APP_ENV": "pbe" },
-      "d1_databases": [{
-        "binding": "DB",
-        "database_name": "grev-dad-preview",
-        "database_id": "f75094f1-93f9-4e91-b8ba-386c148220c1",
-        "migrations_dir": "migrations"
-      }],
-      "r2_buckets": [{
-        "binding": "GREV_HOME_SAVES",
-        "bucket_name": "grev-dad-saves-pbe"
-      }]
-    },
     "production": {
       "name": "grev-dad",
       "routes": [{

@@ -8,9 +8,6 @@ export function base64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
-// Historical alias: many modules called this `b64`. Same implementation.
-export const b64 = base64Url;
-
 const encoder = new TextEncoder();
 
 export async function sha256(value: string): Promise<string> {

@@ -1,47 +1,44 @@
 # Grev.dad
 
-Grev.dad is Joe's private personal platform, with small shared spaces for trusted friends and family.
+Grev.dad is the companion site for Grev Home: accounts, profiles, friends and messages, and the
+link between a Grev Home console and its grev.dad account.
 
-The previous implementation is preserved as **Grev.dad.legacy** in the `Grev_Old` release. This repository is a clean rebuild; legacy code is reference-only.
+## Layout
+
+- `src/worker-grev-home.ts` is the Worker entry point. It handles Grev Home's `/api/grev-home/*`
+  routes and passes everything else to `src/site-worker.ts`.
+- `src/site-worker.ts` serves the sign-in pages, the single app page (`public/app/`) for Home,
+  Profile, Friends, Grev Home, Settings and Admin, and the website APIs:
+  - `src/site-api.ts`: the `/api/v2` website API;
+  - `src/account-api.ts`: sign-up, sign-in, sessions, usernames and the admin account list.
+- `migrations/` holds the D1 schema. Database changes are migrations only; requests never alter
+  the schema.
 
 ## Environments
 
-- `pbe` branch deploys to **pbe.grev.dad** using the PBE D1 database.
-- `main` is the production branch for **grev.dad** using the production D1 database.
-- Development is GitHub-first. A local clone is optional and is not required for the normal workflow.
+- `main` deploys to **grev.dad** (Worker `grev-dad`, D1 `grev-dad-production`, R2 `grev-dad-saves`)
+  through `.github/workflows/deploy-production.yml` on every push.
+- Local development uses `wrangler.jsonc`'s top level (D1 `grev-dad-dev`, R2 `grev-dad-saves-dev`):
 
-PBE deployments run automatically through GitHub Actions after the required Cloudflare repository secrets are configured. Production deployment is manual until a build has been tested and deliberately promoted.
+```bash
+npm install
+npx wrangler d1 migrations apply grev-dad-dev --local
+npx wrangler dev --local
+```
 
-## First milestone
+## Checks
 
-- Login and sign-up are the only unauthenticated pages.
-- New accounts are active, unverified and assigned barebones Member access.
-- Verification is separate from permissions.
-- Sessions are server-side and stored as hashes in D1.
-- The owner account is represented separately from ordinary admin roles.
-- Groups, roles, permissions and policies have a clean initial schema.
+```bash
+npm run typecheck
+npm run verify:grev-home
+npm run verify:profile-tiles
+node scripts/e2e-grev-home-client.mjs http://localhost:8787
+```
 
 ## Required GitHub secrets
 
-Add these repository Actions secrets:
-
 - `CLOUDFLARE_ACCOUNT_ID`
-- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_API_TOKEN` (Workers, D1 and **Workers R2 Storage: Edit**)
+- `LADMIN_BOOTSTRAP_PASSWORD` (the protected Owner account the deploy configures)
 
-The API token must be stored only as a GitHub secret and must never be committed to the repository.
-It needs **Workers R2 Storage: Edit** as well as Workers/D1 access: deployments create the
-Grev Home cloud save bucket (`grev-dad-saves-pbe` / `grev-dad-saves`) if it does not exist yet.
-
-## Deployment commands
-
-GitHub Actions runs the equivalent of:
-
-```bash
-npm ci
-npm run typecheck
-npm run deploy:pbe
-```
-
-Production is deployed manually with the production GitHub workflow after PBE has been tested.
-
-No legacy database data will be migrated.
+Secrets live only in GitHub and Cloudflare, never in this repository.

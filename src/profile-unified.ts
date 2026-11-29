@@ -10,30 +10,27 @@
 //   GET/PUT/POST/DELETE /api/grev-home/profile/favourites
 //   GET/PUT/POST/DELETE /api/grev-home/profile/best-friends
 //   GET/PUT/POST/DELETE /api/grev-home/profile/retroachievements
-// Routes (grev.dad browser session):
-//   GET    /api/profile/widgets/{userId}               resolved widget data for the profile page
-//   GET/PUT/POST/DELETE /api/profile/favourites, /best-friends, /retroachievements
+// The website reaches the same documents and extras through /api/v2 (src/site-api.ts).
 //
 // Who sees what: the owner sees everything. Friends (grev_home_friendships) see session-history
 // widgets (recent games, game activity, most played) for sessions shared with friends. Other
 // signed-in members see the rest but not session history. Anyone blocked in either direction sees
-// nothing. Field and tile privacy from the grev.dad editor applies on top of all of that.
+// nothing. The owner's card options (shared with Grev Home) decide whether their online status
+// shows to others.
 
 import { getDeviceContext, cleanPublicCard, presencePayload, type GrevHomeEnv } from './grev-home';
 import { getProfileTilesForSync, GRID_COLUMNS, MAX_GRID_Y, MAX_TILE_WIDTH, MAX_TILE_HEIGHT } from './profile';
-import { loadProfilePrivacy, applyPrivacyToProfile, type PrivacyViewer } from './profile-privacy-hardening';
 import { identityPatchFromInput, readCanonicalIdentity, writeCanonicalIdentity, type IdentityDatabase } from './profile-identity';
 import { PROFILE_WIDGETS, widgetCount, type ProfileWidget, type WidgetConfig } from './profile-widgets';
-import { json, parseCookies, sha256 } from './shared/http-security';
+import { json } from './shared/http-security';
 
 export type UnifiedProfileEnv = GrevHomeEnv & { RETROACHIEVEMENTS_API_KEY?: string };
 
 type Db = UnifiedProfileEnv['DB'];
-type Viewer = PrivacyViewer;
+type Viewer = { id: string; isVerified: boolean; isAdmin: boolean };
 export type Relationship = 'self' | 'friend' | 'member';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const COOKIE = 'grev_session';
 export const MAX_FAVOURITES = 50;
 export const MAX_BEST_FRIENDS = 12;
 const RA_USERNAME = /^[A-Za-z0-9_]{2,32}$/;
@@ -154,8 +151,7 @@ export async function readBestFriends(db: Db, userId: string, viewerId: string, 
   const rows = await db.prepare(`
     SELECT u.id,u.username,u.display_name,u.is_verified,b.position,
       p.availability,p.status_text,p.activity_type,p.activity_text,p.expires_at,p.updated_at,
-      (SELECT m.media_data FROM user_profile_media m WHERE m.user_id=u.id AND m.media_slot='avatar') AS avatar_media,
-      (SELECT fp.visibility FROM user_profile_field_privacy fp WHERE fp.user_id=u.id AND fp.field_key='avatar') AS avatar_visibility
+      (SELECT m.media_data FROM user_profile_media m WHERE m.user_id=u.id AND m.media_slot='avatar') AS avatar_media
     FROM user_best_friends b
     JOIN users u ON u.id=b.friend_user_id AND u.status='active'
     LEFT JOIN user_presence p ON p.user_id=u.id
@@ -167,7 +163,7 @@ export async function readBestFriends(db: Db, userId: string, viewerId: string, 
   `).bind(userId, userId, viewerId, userId, viewerId, limit).all<{
     id: string; username: string; display_name: string; is_verified: number; position: number;
     availability: string | null; status_text: string | null; activity_type: string | null; activity_text: string | null;
-    expires_at: number | null; updated_at: number | null; avatar_media: string | null; avatar_visibility: string | null;
+    expires_at: number | null; updated_at: number | null; avatar_media: string | null;
   }>();
   return rows.results.map(row => {
     const presence = presencePayload(row.availability ? {
@@ -179,9 +175,7 @@ export async function readBestFriends(db: Db, userId: string, viewerId: string, 
       username: row.username,
       displayName: row.display_name,
       isVerified: Boolean(row.is_verified),
-      // Only an avatar its owner shows to everyone; a restricted one would need a per-friend
-      // privacy lookup for a thumbnail.
-      avatarMedia: !row.avatar_visibility || row.avatar_visibility === 'all' || row.id === viewerId ? row.avatar_media : null,
+      avatarMedia: row.avatar_media,
       availability: presence.availability,
       activityText: presence.activityType === 'playing' ? presence.activityText : ''
     };
@@ -431,35 +425,30 @@ export async function buildProfileDocument(env: UnifiedProfileEnv, ownerId: stri
   if (relationship === 'blocked' || (relationship === 'member' && !allowMembers)) return null;
   const user = await env.DB.prepare(`
     SELECT u.id,u.username,u.display_name,u.is_verified,u.created_at,
-      p.background_primary,p.background_secondary,p.background_angle,p.text_colour,p.border_colour,
-      p.show_username,p.show_status,p.show_member_since,
-      pr.density,pr.tile_gap,pr.outer_margin,cp.card_x,cp.card_y,
+      cp.card_x,cp.card_y,
       COALESCE(up.total_xp,0) AS total_xp,
       (SELECT friend_code FROM grev_home_friend_codes WHERE user_id=u.id) AS friend_code,
       EXISTS(SELECT 1 FROM user_best_friends WHERE user_id=? AND friend_user_id=u.id) AS is_best_friend
     FROM users u
-    LEFT JOIN user_profiles p ON p.user_id=u.id
-    LEFT JOIN user_profile_preferences pr ON pr.user_id=u.id
     LEFT JOIN user_profile_canvas_positions cp ON cp.user_id=u.id
     LEFT JOIN user_progression up ON up.user_id=u.id
     WHERE u.id=? AND u.status='active'
   `).bind(viewer.id, ownerId).first<{
     id: string; username: string; display_name: string; is_verified: number; created_at: number;
-    background_primary: string | null; background_secondary: string | null; background_angle: number | null;
-    text_colour: string | null; border_colour: string | null; show_username: number | null; show_status: number | null;
-    show_member_since: number | null; density: string | null; tile_gap: number | null; outer_margin: number | null;
     card_x: number | null; card_y: number | null; total_xp: number; friend_code: string | null; is_best_friend: number;
   }>();
   if (!user) return null;
 
-  const [identity, tiles, presenceRow, publicCard, privacy] = await Promise.all([
-    readCanonicalIdentity(env.DB as unknown as IdentityDatabase, ownerId, null),
+  const [identity, tiles, presenceRow, publicCard] = await Promise.all([
+    readCanonicalIdentity(env.DB as unknown as IdentityDatabase, ownerId),
     getProfileTilesForSync(env as unknown as Parameters<typeof getProfileTilesForSync>[0], ownerId),
     env.DB.prepare(`SELECT availability,status_text,activity_type,activity_text,expires_at,updated_at FROM user_presence WHERE user_id=?`)
       .bind(ownerId).first<{ availability: string; status_text: string; activity_type: string; activity_text: string; expires_at: number | null; updated_at: number }>(),
-    readPublicCardOptions(env.DB, ownerId),
-    loadProfilePrivacy(env.DB, ownerId, viewer)
+    readPublicCardOptions(env.DB, ownerId)
   ]);
+  const isSelf = relationship === 'self';
+  // The owner's card options decide what everyone else sees.
+  const shows = (key: string) => isSelf || publicCard[key] !== false;
 
   const profile: Record<string, unknown> = {
     id: user.id,
@@ -468,38 +457,20 @@ export async function buildProfileDocument(env: UnifiedProfileEnv, ownerId: stri
     isVerified: Boolean(user.is_verified),
     createdAt: user.created_at,
     relationship,
-    isSelf: relationship === 'self',
+    isSelf,
     isBestFriend: Boolean(user.is_best_friend),
     friendCode: relationship === 'self' ? user.friend_code : null,
     totalXp: Number(user.total_xp),
     level: Math.floor(Number(user.total_xp) / 500) + 1,
-    presence: publicCard.showStatus === false && relationship !== 'self' ? null : presencePayload(presenceRow),
-    publicCard: { ...publicCard, bio: undefined, avatarMedia: undefined, coverMedia: undefined },
-    card: {
-      displayName: user.display_name,
-      ...identity,
-      backgroundPrimary: user.background_primary ?? '#11161d',
-      backgroundSecondary: user.background_secondary ?? '#3157c9',
-      backgroundAngle: user.background_angle ?? 135,
-      textColour: user.text_colour ?? '#f4f7fb',
-      borderColour: user.border_colour ?? '#526074',
-      showUsername: user.show_username !== 0,
-      showStatus: user.show_status !== 0,
-      showMemberSince: user.show_member_since !== 0
-    },
+    presence: shows('showStatus') ? presencePayload(presenceRow) : null,
+    publicCard,
+    card: { displayName: user.display_name, ...identity },
     tiles: tiles.tiles,
     tilesUpdatedAt: tiles.updatedAt,
-    preferences: {
-      density: user.density ?? 'comfortable',
-      tileGap: user.tile_gap ?? 12,
-      outerMargin: user.outer_margin ?? 0,
-      cardX: user.card_x ?? 0,
-      cardY: user.card_y ?? 0
-    },
+    preferences: { cardX: user.card_x ?? 0, cardY: user.card_y ?? 0 },
     grid: { columns: GRID_COLUMNS, maxY: MAX_GRID_Y, maxTileWidth: MAX_TILE_WIDTH, maxTileHeight: MAX_TILE_HEIGHT, cardColumns: 4, cardRows: 6 },
     widgetKinds: PROFILE_WIDGETS
   };
-  applyPrivacyToProfile(profile, privacy);
   const card = profile.card as { headline: string | null; bio: string | null };
   profile.widgets = await resolveWidgets(
     { env, ownerId, relationship, viewer, publicCard },
@@ -722,50 +693,12 @@ export async function handleGrevHomeProfileRequest(request: Request, env: Unifie
   return json({ ok: false, message: 'Unknown Grev Home profile route.' }, 404);
 }
 
-async function sessionViewer(request: Request, env: UnifiedProfileEnv): Promise<Viewer | null> {
-  const token = parseCookies(request)[COOKIE];
-  if (!token) return null;
-  const row = await env.DB.prepare(`
-    SELECT u.id,u.is_verified,
-      CASE WHEN u.is_owner=1 OR EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role_id='role-admin') THEN 1 ELSE 0 END AS is_admin
-    FROM sessions s JOIN users u ON u.id=s.user_id
-    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active'
-  `).bind(await sha256(token), nowSeconds()).first<{ id: string; is_verified: number; is_admin: number }>();
-  return row ? { id: row.id, isVerified: Boolean(row.is_verified), isAdmin: Boolean(row.is_admin) } : null;
-}
-
-export async function handleWebProfileWidgetsRequest(request: Request, env: UnifiedProfileEnv): Promise<Response | null> {
-  const url = new URL(request.url);
-  const widgets = url.pathname.match(/^\/api\/profile\/widgets\/([0-9a-f-]{36})$/i);
-  const extras = url.pathname.match(/^\/api\/profile\/((?:favourites|best-friends|retroachievements)(?:\/.*)?)$/);
-  if (!widgets && !extras) return null;
-  if (request.method !== 'GET') {
-    const origin = request.headers.get('Origin');
-    if (origin && origin !== url.origin) return json({ ok: false, message: 'Origin rejected.' }, 403);
-  }
-  const viewer = await sessionViewer(request, env);
-  if (!viewer) return json({ ok: false, message: 'Authentication required.' }, 401);
-  if (widgets && request.method === 'GET') {
-    const profile = await buildProfileDocument(env, widgets[1]!.toLowerCase(), viewer, true);
-    if (!profile) return json({ ok: false, message: 'Profile not found.' }, 404);
-    return json({
-      ok: true,
-      relationship: profile.relationship,
-      isBestFriend: profile.isBestFriend,
-      widgets: profile.widgets,
-      widgetKinds: PROFILE_WIDGETS
-    });
-  }
-  if (extras) return await handleProfileExtras(request, env, viewer.id, extras[1]!) ?? json({ ok: false, message: 'Not found.' }, 404);
-  return json({ ok: false, message: 'Method not allowed.' }, 405);
-}
-
 /** Widget data for tiles the owner is looking at themselves (the v2 Home page). */
 export async function resolveOwnerWidgets(env: UnifiedProfileEnv, ownerId: string, tiles: TileLike[]) {
   const viewer: Viewer = { id: ownerId, isVerified: true, isAdmin: false };
   const [publicCard, identity] = await Promise.all([
     readPublicCardOptions(env.DB, ownerId),
-    readCanonicalIdentity(env.DB as unknown as IdentityDatabase, ownerId, null)
+    readCanonicalIdentity(env.DB as unknown as IdentityDatabase, ownerId)
   ]);
   return resolveWidgets({ env, ownerId, relationship: 'self', viewer, publicCard }, tiles, identity);
 }

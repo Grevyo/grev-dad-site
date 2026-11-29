@@ -1,15 +1,13 @@
 # Grev Home &lt;-&gt; grev.dad profile tile sync
 
 `GET`/`PUT /api/grev-home/profile-tiles` (in `src/grev-home-sync.ts`) is a device-authenticated
-(Bearer token, same as the rest of `/api/grev-home/*`) mirror of the session-authenticated tile
-editor at `/api/profile/tiles`, scoped by `userId` rather than a browser cookie. It's the one path
+(Bearer token, same as the rest of `/api/grev-home/*`) mirror of the website's
+`PUT /api/v2/profile/layout`, scoped by `userId` rather than a browser cookie. It's the one path
 Grev Home uses to read and write a profile's tile layout in D1.
 
 Both directions run the exact same validation as the web editor - `getProfileTilesForSync` and
 `saveProfileTilesForSync` (`src/profile.ts`) reuse `tileFromInput`/`overlaps`/`tileFromRow`/
-`MAX_TILES` directly rather than a second copy of the rules, and are a parallel read/write path
-scoped to `user_profile_tiles` only (not a refactor of `saveProfile`, which also touches the card
-and preferences) so this can't regress the existing editor.
+`MAX_TILES` directly rather than a second copy of the rules.
 
 ## Conflict policy: last-write-wins by timestamp
 

@@ -1,9 +1,9 @@
-import type { D1Database, D1Result, D1Statement } from './shared/d1-types';
-import { base64Url, sha256, json } from './shared/http-security';
+import type { D1Database, D1Statement } from './shared/d1-types';
+import { sha256, json } from './shared/http-security';
 import { getProfileTilesForSync, saveProfileTilesForSync } from './profile';
 export interface GrevHomeSyncEnv {
   DB: D1Database;
-  APP_ENV: 'development' | 'pbe' | 'production';
+  APP_ENV: 'development' | 'production';
 }
 
 type DeviceContext = {
@@ -37,7 +37,6 @@ type ProgressionInput = {
   uniqueApps: number;
 };
 
-const encoder = new TextEncoder();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SAFE_APP_ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
 const SAFE_CONTENT_ID_RE = /^[A-Za-z0-9._:+-]{1,160}$/;

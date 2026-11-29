@@ -1,7 +1,6 @@
 import type { GrevHomeEnv } from './grev-home';
 import { base64Url, sha256, json } from './shared/http-security';
 
-const encoder = new TextEncoder();
 const API_VERSION = 1;
 const DEVICE_TOKEN_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
 const ROTATION_OVERLAP_SECONDS = 24 * 60 * 60;
