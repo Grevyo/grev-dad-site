@@ -35,8 +35,16 @@ jobs:
             else echo "$out"; echo "::warning::FAILED: $1"; failed=1; fi
             echo "::endgroup::"
           }
-          run "worker grev-dad-pbe" "npx wrangler delete --name grev-dad-pbe --force"
-          run "worker grev-dad-site" "npx wrangler delete --name grev-dad-site --force"
+          # Workers go through the API directly: `wrangler delete` also lists KV namespaces,
+          # which this token may not read. force=true also removes the workers.dev route and
+          # any Workers Builds connection.
+          delete_worker() {
+            curl --silent --show-error --fail-with-body -X DELETE \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$1?force=true"
+          }
+          run "worker grev-dad-pbe" "delete_worker grev-dad-pbe"
+          run "worker grev-dad-site" "delete_worker grev-dad-site"
           run "D1 database grev-dad-preview" "npx wrangler d1 delete grev-dad-preview --skip-confirmation"
           # R2 refuses to delete a bucket that still holds objects, and wrangler has no bulk
           # delete; this token also has no R2 permission. So a bucket that can't go is reported
