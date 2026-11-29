@@ -1,7 +1,6 @@
 import type { GrevHomeEnv } from './grev-home';
-import { base64Url, sha256, json } from './shared/http-security';
+import { sha256, json } from './shared/http-security';
 
-const encoder = new TextEncoder();
 const API_VERSION = 1;
 
 type DeviceContext = {

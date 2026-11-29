@@ -164,6 +164,7 @@ try {
     CREATE TABLE achievement_definitions(id TEXT PRIMARY KEY,name TEXT UNIQUE,description TEXT,image_url TEXT,xp_reward INTEGER,category TEXT,criteria_type TEXT,criteria_value INTEGER,is_active INTEGER DEFAULT 1,sort_order INTEGER);
     CREATE TABLE user_achievements(user_id TEXT,achievement_id TEXT,awarded_at INTEGER,progress_value INTEGER,PRIMARY KEY(user_id,achievement_id));
     CREATE TABLE user_progression(user_id TEXT PRIMARY KEY,total_xp INTEGER,level INTEGER,updated_at INTEGER);
+    -- Tables the historical migrations below still write to (removed again in 20261129).
     CREATE TABLE xp_ledger(id TEXT PRIMARY KEY,user_id TEXT,xp_amount INTEGER,source_type TEXT,source_id TEXT,event_key TEXT UNIQUE,description TEXT,created_at INTEGER);
     CREATE TABLE platform_change_revision(id INTEGER PRIMARY KEY,revision INTEGER,changed_at INTEGER);
     INSERT INTO platform_change_revision VALUES(1,0,0);`);

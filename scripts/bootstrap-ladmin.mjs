@@ -5,17 +5,8 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const password = process.env.LADMIN_BOOTSTRAP_PASSWORD ?? '';
-const targetName = (process.env.LADMIN_TARGET_ENV ?? 'pbe').toLowerCase();
-const targets = {
-  pbe: { database: 'grev-dad-preview', wranglerEnv: 'pbe' },
-  production: { database: 'grev-dad-production', wranglerEnv: 'production' }
-};
-const target = targets[targetName];
-
-if (!target) {
-  console.error('LADMIN_TARGET_ENV must be either pbe or production.');
-  process.exit(1);
-}
+const targetName = 'production';
+const target = { database: 'grev-dad-production', wranglerEnv: 'production' };
 
 if (!password) {
   console.error(`LADMIN_BOOTSTRAP_PASSWORD is not configured for ${targetName}.`);

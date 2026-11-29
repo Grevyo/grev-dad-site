@@ -1,4 +1,6 @@
+// Entry point: Grev Home's /api/grev-home/* routes, then everything else via site-worker.ts.
 import siteWorker from './site-worker';
+import { json } from './shared/http-security';
 import { handleGrevHomeMessages } from './grev-home-messages';
 import { handleGrevHomeBrowserAccountRequest } from './grev-home-browser-account';
 import { handleGrevHomeCapabilitiesRequest } from './grev-home-capabilities';
@@ -10,58 +12,13 @@ import { handleGrevHomeSyncRequest } from './grev-home-sync';
 import { handleGrevHomeProfileRequest } from './profile-unified';
 import { handleGrevHomeTokenLifecycleRequest } from './grev-home-token-lifecycle';
 
-interface AssetsBinding {
-  fetch(request: Request): Promise<Response>;
-}
-
 type AppEnv = GrevHomeEnv & {
-  ASSETS: AssetsBinding;
+  ASSETS: { fetch(request: Request): Promise<Response> };
   GREV_HOME_SAVES?: SaveBucket;
   RETROACHIEVEMENTS_API_KEY?: string;
 };
 
-type ExistingWorker = {
-  fetch(request: Request, env: AppEnv): Promise<Response>;
-  scheduled?: (
-    controller: unknown,
-    env: AppEnv,
-    ctx: { waitUntil(promise: Promise<unknown>): void }
-  ) => Promise<void>;
-};
-
-const delegate = siteWorker as unknown as ExistingWorker;
-
-function workerJson(value: unknown, status = 200): Response {
-  return new Response(JSON.stringify(value), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'same-origin',
-      'X-Frame-Options': 'DENY',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
-    }
-  });
-}
-
-async function isBrowserAuthenticated(request: Request, env: AppEnv): Promise<boolean> {
-  const sessionUrl = new URL('/api/auth/session', request.url);
-  const sessionRequest = new Request(sessionUrl.toString(), {
-    method: 'GET',
-    headers: request.headers,
-    redirect: 'manual'
-  });
-
-  try {
-    const response = await delegate.fetch(sessionRequest, env);
-    if (!response.ok) return false;
-    const payload = await response.json() as { authenticated?: boolean };
-    return payload.authenticated === true;
-  } catch {
-    return false;
-  }
-}
+const site = siteWorker as unknown as { fetch(request: Request, env: AppEnv): Promise<Response> };
 
 export default {
   async fetch(request: Request, env: AppEnv): Promise<Response> {
@@ -97,14 +54,14 @@ export default {
         if (friendProfilesResponse) return friendProfilesResponse;
 
         const response = await handleGrevHomeRequest(request, env);
-        return response ?? workerJson({ ok:false, message:'Unknown Grev Home API route.' }, 404);
+        return response ?? json({ ok:false, message:'Unknown Grev Home API route.' }, 404);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'UNKNOWN';
         if (message === 'JSON_REQUIRED' || message === 'INVALID_BODY' || error instanceof SyntaxError) {
-          return workerJson({ ok:false, message:'A valid JSON request body is required.' }, 400);
+          return json({ ok:false, message:'A valid JSON request body is required.' }, 400);
         }
         console.error('Grev Home API request failed', error);
-        return workerJson({ ok:false, message:'The Grev Home request could not be completed.' }, 500);
+        return json({ ok:false, message:'The Grev Home request could not be completed.' }, 500);
       }
     }
 
@@ -113,6 +70,6 @@ export default {
       return new Response(null, { status: 302, headers: { Location: `/grev-home${url.search}`, 'Cache-Control': 'no-store' } });
     }
 
-    return delegate.fetch(request, env);
+    return site.fetch(request, env);
   }
 };

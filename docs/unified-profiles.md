@@ -5,16 +5,15 @@ identity, the same tile grid and the same live widgets, and either can edit them
 
 ## Identity
 
-`src/profile-identity.ts` holds the shared identity: display name, headline, bio, location,
-website, avatar and banner. It lives where the website editor already kept it (`users.display_name`,
-`user_profiles`, `user_profile_media`).
+`src/profile-identity.ts` holds the shared identity: display name (50), headline (60), about
+(800), profile photo and banner, the same fields and limits as Grev Home's profile editor. It
+lives in `users.display_name`, `user_profiles` and `user_profile_media`.
 
 - The Grev Home public card (`grev_home_public_cards`) now stores only its display options:
   theme, frame, avatar shape, which stats to show and the status message. Every read of the card
   (`/me`, link status, `/public-card`, friend lists, friend-code lookup) lays the canonical bio,
-  headline, avatar and banner over those options.
-- Reads apply the owner's field privacy (`user_profile_field_privacy`) for the viewer, so a bio or
-  avatar hidden on the website is hidden in Grev Home friends lists too.
+  headline, avatar and banner over those options. The website edits the same options
+  (Settings > Profile card).
 - `PUT /api/grev-home/public-card` still accepts `bio`, `avatarMedia` and `coverMedia` from older
   Grev Home builds and writes them to the canonical profile. A 160-character bio that is a prefix
   of a longer canonical bio is ignored, so an old client's truncated copy can't shorten it. The
@@ -53,8 +52,8 @@ dropping them. Unknown kinds are rejected on save and read back as plain tiles.
 - **Other signed-in member** (website only): no session history. Those widgets say
   "friends only" and the rest show.
 - **Blocked** either way: the profile is not found.
-- Tile privacy still applies. A tile hidden from the viewer is removed and its widget isn't resolved.
 - Stats respect the public card's show-level/XP/play-time/sessions choices for everyone but the owner.
+- With the card's show-status option off, nobody but the owner gets the owner's presence.
 - Best friends exclude anyone with a block involving the owner or the viewer, and anyone no
   longer a friend.
 
@@ -73,15 +72,14 @@ Grev Home (device Bearer token):
 - `GET/PUT/POST/DELETE /api/grev-home/profile/retroachievements`: PUT links a username, POST
   refreshes, DELETE unlinks.
 
-Website (session cookie, same-origin for writes):
+Website (session cookie, same-origin for writes, `src/site-api.ts`):
 
-- `GET /api/profile/widgets/{userId}`: `{ relationship, isBestFriend, widgets }` for the profile page.
-- `/api/profile/favourites`, `/api/profile/best-friends` and `/api/profile/retroachievements`,
-  the same as above.
+- `GET /api/v2/profiles/{userId|username|me}`: the same profile document.
+- `PUT /api/v2/profile/identity` and `PUT /api/v2/profile/layout`.
+- `/api/v2/profile/favourites`, `/api/v2/profile/best-friends` and
+  `/api/v2/profile/retroachievements`, the same as above.
 
-`public/profile-widgets.js` renders widget tiles on the profile page. It adds a Live widgets
-section and an Items-shown control to the editor, a panel for favourites, best friends and
-RetroAchievements, and a best-friend toggle on friends' profiles.
+`public/app/widgets.js` renders widget tiles on the profile and Home pages.
 
 ## RetroAchievements
 
@@ -89,7 +87,6 @@ Set the Web API key as a Worker secret. Members only enter their RetroAchievemen
 
 ```
 npx wrangler secret put RETROACHIEVEMENTS_API_KEY            # development
-npx wrangler secret put RETROACHIEVEMENTS_API_KEY --env pbe
 npx wrangler secret put RETROACHIEVEMENTS_API_KEY --env production
 ```
 
@@ -101,7 +98,7 @@ npx wrangler secret put RETROACHIEVEMENTS_API_KEY --env production
 ## Tests
 
 - `npm run verify:profiles` (`scripts/verify-unified-profiles.mjs`) runs every migration into
-  SQLite. It covers the migration, the widget contract, relationship rules, privacy, best friends,
+  SQLite. It covers the migration, the widget contract, relationship rules, card options, the retired-features clean-up migration, best friends,
   favourites, identity through the public card, and the RetroAchievements cache with a stubbed fetch.
 - `npm run e2e:grev-home` has a unified-profile step. It covers widget tiles from Grev Home,
   identity, favourites and best friends, the website showing the same profile, and a website save

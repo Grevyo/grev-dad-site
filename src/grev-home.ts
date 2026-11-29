@@ -1,4 +1,4 @@
-import { validImageDataUrl } from './profile-media';
+import { validImageDataUrl } from './shared/image-data-url';
 import {
   identityPatchFromInput, readCanonicalIdentities, readCanonicalIdentity, writeCanonicalIdentity,
   MAX_BIO_LENGTH, type CanonicalIdentity, type IdentityDatabase
@@ -24,7 +24,7 @@ interface D1Database extends D1Executor {
 
 export interface GrevHomeEnv {
   DB: D1Database;
-  APP_ENV: 'development' | 'pbe' | 'production';
+  APP_ENV: 'development' | 'production';
 }
 
 type BrowserUser = {
@@ -68,7 +68,6 @@ type PresenceRow = {
 };
 
 const COOKIE = 'grev_session';
-const encoder = new TextEncoder();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const GREV_ID_RE = /^G[A-HJ-NP-Z2-9]{4}[A-Za-z0-9_]{1,50}[A-HJ-NP-Z2-9]{3}$/;
 const SAFE_APP_ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
@@ -142,15 +141,6 @@ async function ensureFriendCode(db: D1Executor, userId: string): Promise<string>
 const CARD_THEMES = new Set(['grev','midnight','ember','aurora','violet','mono','ocean','rose','forest','gold','custom']);
 const CARD_FRAMES = new Set(['role','clean','glow','double']);
 const AVATAR_SHAPES = new Set(['circle','rounded','square']);
-const CARD_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,([a-z0-9+/]+={0,2})$/i;
-function cleanCardImage(value: unknown): string | null {
-  if (value === null || value === undefined || value === '') return null;
-  if (typeof value !== 'string' || value.length > 1_900_000) return null;
-  const match = value.match(CARD_IMAGE);
-  if (!match || !match[2]) return null;
-  const padding = match[2].endsWith('==') ? 2 : match[2].endsWith('=') ? 1 : 0;
-  return Math.floor(match[2].length * 3 / 4) - padding <= 1_400_000 ? value : null;
-}
 export function cleanPublicCard(value: unknown): Record<string, unknown> {
   const input = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string,unknown> : {};
   const theme = String(input.theme ?? 'grev').toLowerCase();
@@ -166,9 +156,6 @@ export function cleanPublicCard(value: unknown): Record<string, unknown> {
     showPlaytime: input.showPlaytime !== false,
     showSessions: input.showSessions !== false,
     showStatus: input.showStatus !== false,
-    avatarMedia: cleanCardImage(input.avatarMedia),
-    coverMedia: cleanCardImage(input.coverMedia),
-    bio: cleanText(input.bio,160),
     statusMessage: cleanText(input.statusMessage,60)
   };
 }
@@ -176,7 +163,7 @@ export function cleanPublicCard(value: unknown): Record<string, unknown> {
 // The card's display options with the person's one grev.dad identity laid over them: bio,
 // headline, avatar and banner always come from the canonical profile (src/profile-identity.ts).
 function readEmptyIdentity(): CanonicalIdentity {
-  return { headline:null, bio:null, location:null, websiteUrl:null, avatarMedia:null, coverMedia:null };
+  return { headline:null, bio:null, avatarMedia:null, coverMedia:null };
 }
 
 export function withIdentity(card: Record<string,unknown>, identity: CanonicalIdentity): Record<string,unknown> {
@@ -196,7 +183,7 @@ function parseCard(cardJson: string | null | undefined): Record<string,unknown> 
 async function readPublicCard(db: D1Executor, userId: string): Promise<Record<string,unknown>> {
   const row = await db.prepare(`SELECT card_json FROM grev_home_public_cards WHERE user_id=?`)
     .bind(userId).first<{card_json:string}>();
-  return withIdentity(parseCard(row?.card_json), await readCanonicalIdentity(db as unknown as IdentityDatabase, userId, null));
+  return withIdentity(parseCard(row?.card_json), await readCanonicalIdentity(db as unknown as IdentityDatabase, userId));
 }
 
 function normalizeUserCode(value: unknown): string {
@@ -545,7 +532,7 @@ async function publicCard(request: Request, env: GrevHomeEnv, context: DeviceCon
     const bio = String(raw.bio ?? '').trim().slice(0, MAX_BIO_LENGTH);
     // Grev Home releases before the profile merge cap bios at 160 characters. Saving one of those
     // back must not cut a longer grev.dad bio down to its first 160 characters.
-    const current = (await readCanonicalIdentity(env.DB as unknown as IdentityDatabase, context.user.id, null)).bio ?? '';
+    const current = (await readCanonicalIdentity(env.DB as unknown as IdentityDatabase, context.user.id)).bio ?? '';
     if (!(bio.length === 160 && current.length > 160 && current.startsWith(bio))) identityInput.bio = bio;
   }
   const patch = identityPatchFromInput(identityInput);
@@ -553,11 +540,9 @@ async function publicCard(request: Request, env: GrevHomeEnv, context: DeviceCon
   const mediaError = await writeCanonicalIdentity(env.DB as unknown as IdentityDatabase, context.user.id, patch, 'grev-home.public-card');
   if (mediaError) return json({ ok:false, message:mediaError }, 413);
 
-  const options = { ...card };
-  delete options.bio; delete options.avatarMedia; delete options.coverMedia;
   await env.DB.prepare(`INSERT INTO grev_home_public_cards(user_id,card_json,updated_at) VALUES(?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET card_json=excluded.card_json,updated_at=excluded.updated_at`)
-    .bind(context.user.id, JSON.stringify(options), now()).run();
+    .bind(context.user.id, JSON.stringify(card), now()).run();
   return json({ ok:true, card:await readPublicCard(env.DB, context.user.id) });
 }
 
@@ -572,7 +557,7 @@ async function friendCodeLookup(request: Request, env: GrevHomeEnv, context: Dev
     WHERE f.friend_code=? COLLATE NOCASE AND u.status='active'`).bind(code)
     .first<{id:string;username:string;display_name:string;is_verified:number;card_json:string|null}>();
   if (!row || row.id === context.user.id) return json({ ok:false, message:'That friend code is not available.' }, 404);
-  const card = withIdentity(parseCard(row.card_json), await readCanonicalIdentity(env.DB as unknown as IdentityDatabase, row.id, context.user));
+  const card = withIdentity(parseCard(row.card_json), await readCanonicalIdentity(env.DB as unknown as IdentityDatabase, row.id));
   return json({ ok:true, user:{userId:row.id,username:row.username,displayName:row.display_name,isVerified:Boolean(row.is_verified),publicCard:card} });
 }
 
@@ -650,7 +635,7 @@ async function friendList(env: GrevHomeEnv, context: DeviceContext): Promise<Res
     expires_at:number|null;updated_at:number|null;created_at:number;
   }>();
 
-  const identities = await readCanonicalIdentities(env.DB as unknown as IdentityDatabase, rows.results.map(row => row.id), context.user);
+  const identities = await readCanonicalIdentities(env.DB as unknown as IdentityDatabase, rows.results.map(row => row.id));
   return json({
     ok:true,
     friends:rows.results.map(row => ({

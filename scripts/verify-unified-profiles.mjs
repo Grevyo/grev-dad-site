@@ -2,8 +2,8 @@
 
 // Contract test for the unified grev.dad / Grev Home profile (src/profile-unified.ts,
 // src/profile-identity.ts, src/profile-widgets.ts): widget tiles, who sees which widget, best
-// friends, favourites, identity shared with the Grev Home public card, field privacy, and the
-// RetroAchievements cache. Runs every real migration into an in-memory SQLite database.
+// friends, favourites, identity shared with the Grev Home public card, card options, the
+// retired-features clean-up migration, and the RetroAchievements cache. Runs every real migration into an in-memory SQLite database.
 
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -56,6 +56,7 @@ try {
         export * from './src/profile-widgets';
         export { handleGrevHomeRequest } from './src/grev-home';
         export { tileFromInput, saveProfileTilesForSync } from './src/profile';
+        export { handleSiteApiRequest } from './src/site-api';
       `,
       resolveDir: process.cwd(),
       loader: 'ts'
@@ -83,6 +84,43 @@ try {
     assert.equal(sqlite.prepare(`SELECT media_data FROM user_profile_media WHERE user_id='u2' AND media_slot='cover'`).get().media_data, 'data:cover', 'an empty slot is filled');
     const left = JSON.parse(sqlite.prepare(`SELECT card_json FROM grev_home_public_cards WHERE user_id='u1'`).get().card_json);
     assert.deepEqual(left, { theme: 'ember' }, 'the card keeps only its display options');
+  }
+
+  // --- migration: retired features are removed without losing anything still in use -------
+  {
+    const CLEANUP = '20261129_remove_retired_features.sql';
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec('PRAGMA foreign_keys = ON');
+    await migrate(sqlite, { stopBefore: CLEANUP });
+    sqlite.exec(`
+      INSERT INTO users(id,username,display_name,created_at,updated_at) VALUES('u1','one','One',1,1),('u2','two','Two',1,1);
+      INSERT INTO user_profiles(user_id,headline,bio,show_status,updated_at) VALUES('u1','Hi','About',0,1);
+      INSERT INTO user_profile_field_privacy(user_id,field_key,visibility,updated_at) VALUES('u2','username','private',1);
+      INSERT INTO grev_home_public_cards(user_id,card_json,updated_at) VALUES('u2','{"frame":"glow"}',1);
+      INSERT INTO groups(id,name,created_at,updated_at) VALUES('g1','G',1,1);
+      INSERT INTO chat_rooms(id,room_type,title,created_at,updated_at) VALUES('dm','direct','',1,1);
+      INSERT INTO chat_rooms(id,room_type,group_id,title,created_at,updated_at) VALUES('grp','group','g1','G',1,1);
+      INSERT INTO chat_members(room_id,user_id,joined_at) VALUES('dm','u1',1),('dm','u2',1),('grp','u1',1);
+      INSERT INTO chat_messages(id,room_id,sender_user_id,body,created_at) VALUES('m1','dm','u1','hello',1),('m3','grp','u1','old',1);
+      INSERT INTO chat_messages(id,room_id,sender_user_id,body,reply_to_id,created_at) VALUES('m2','dm','u2','hi','m1',2);
+      INSERT INTO user_progression(user_id,total_xp,level,updated_at) VALUES('u1',700,2,1);
+    `);
+    sqlite.exec(await readFile(join('migrations', CLEANUP), 'utf8'));
+    assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), [], 'no broken references');
+    const card = user => JSON.parse(sqlite.prepare(`SELECT card_json FROM grev_home_public_cards WHERE user_id=?`).get(user).card_json);
+    assert.equal(card('u1').showStatus, false, 'a hidden status stays hidden');
+    assert.deepEqual(card('u2'), { frame: 'glow', showUsername: false }, 'a hidden username stays hidden, other options kept');
+    assert.deepEqual({ ...sqlite.prepare(`SELECT headline,bio FROM user_profiles WHERE user_id='u1'`).get() }, { headline: 'Hi', bio: 'About' });
+    assert.deepEqual(sqlite.prepare(`SELECT id,reply_to_id FROM chat_messages ORDER BY id`).all().map(row => ({ ...row })),
+      [{ id: 'm1', reply_to_id: null }, { id: 'm2', reply_to_id: 'm1' }], 'direct messages survive; old group chat goes');
+    assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM chat_members WHERE room_id='dm'`).get().n, 2);
+    sqlite.exec(`INSERT INTO grev_home_account_progression(user_id,home_total_xp,updated_at) VALUES('u1',300,1)`);
+    assert.equal(sqlite.prepare(`SELECT total_xp FROM user_progression WHERE user_id='u1'`).get().total_xp, 1000, 'Grev Home XP still counts');
+    sqlite.exec(`INSERT INTO users(id,username,display_name,created_at,updated_at) VALUES('u3','three','Three',1,1)`);
+    for (const table of ['groups', 'xp_ledger', 'dashboard_pages', 'user_profile_field_privacy', 'site_settings']) {
+      assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM sqlite_master WHERE name=?`).get(table).n, 0, `${table} is removed`);
+    }
+    assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM achievement_definitions WHERE category<>'Grev Home'`).get().n, 0);
   }
 
   // --- widget tile contract -------------------------------------------------------------------
@@ -161,7 +199,7 @@ try {
   const core = (user, method, path, body) => api.handleGrevHomeRequest(new Request(`https://grev.dad${path}`, {
     method, headers: { Authorization: `Bearer ${tokens[user]}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined
   }), env);
-  const web = (cookie, method, path, body) => api.handleWebProfileWidgetsRequest(new Request(`https://grev.dad${path}`, {
+  const web = (cookie, method, path, body) => api.handleSiteApiRequest(new Request(`https://grev.dad${path}`, {
     method, headers: { Cookie: `grev_session=${cookie}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined
   }), env);
   const read = async response => ({ status: response.status, body: await response.json() });
@@ -245,35 +283,30 @@ try {
   assert.equal((await device(B, 'GET', `/api/grev-home/profiles/${C}`)).status, 404);
 
   // A website member who is not a friend: no session history.
-  const member = await read(await web('carol-session', 'GET', `/api/profile/widgets/${A}`));
-  assert.equal(member.body.relationship, 'member');
-  const memberWidgets = Object.values(member.body.widgets);
+  const member = await read(await web('carol-session', 'GET', `/api/v2/profiles/${A}`));
+  assert.equal(member.body.profile.relationship, 'member');
+  const memberWidgets = Object.values(member.body.profile.widgets);
   assert.ok(memberWidgets.find(value => value.widget === 'recent-games').hidden);
   assert.ok(memberWidgets.find(value => value.widget === 'game-activity').hidden);
   assert.equal(memberWidgets.find(value => value.widget === 'favourite-games').items.length, 1);
   assert.equal(memberWidgets.find(value => value.widget === 'retroachievements').summary.totalPoints, 1234);
   // dave is blocked by A: never listed as a best friend, and cannot see A's profile at all.
   assert.deepEqual(memberWidgets.find(value => value.widget === 'best-friends').items.map(item => item.userId), [B]);
-  assert.equal((await web('dave-session', 'GET', `/api/profile/widgets/${A}`)).status, 404);
-  assert.equal((await web('nobody', 'GET', `/api/profile/widgets/${A}`)).status, 401);
+  assert.equal((await web('dave-session', 'GET', `/api/v2/profiles/${A}`)).status, 404);
+  assert.equal((await web('nobody', 'GET', `/api/v2/profiles/${A}`)).status, 401);
 
-  // Field and tile privacy from the grev.dad editor apply in Grev Home as well.
-  sqlite.prepare(`INSERT INTO user_profile_field_privacy(user_id,field_key,visibility,updated_at) VALUES(?,?,?,?)`).run(A, 'bio', 'private', now);
-  sqlite.prepare(`INSERT INTO user_profile_field_privacy(user_id,field_key,visibility,updated_at) VALUES(?,?,?,?)`).run(A, 'avatar', 'private', now);
-  sqlite.prepare(`INSERT INTO user_profile_tile_privacy(user_id,tile_id,visibility,updated_at) VALUES(?,?,?,?)`).run(A, widgetTiles[6].tileId, 'private', now);
+  // The card options shared with Grev Home decide whether others see the owner's status.
+  sqlite.prepare(`INSERT INTO user_presence(user_id,availability,status_text,activity_type,activity_text,updated_at) VALUES(?,'online','','playing','Halo',?)`).run(A, now);
+  assert.equal((await read(await device(B, 'GET', `/api/grev-home/profiles/${A}`))).body.profile.presence.activityText, 'Halo');
+  await read(await core(A, 'PUT', '/api/grev-home/public-card', { card: { theme: 'aurora', showStatus: false } }));
   const hidden = (await read(await device(B, 'GET', `/api/grev-home/profiles/${A}`))).body.profile;
-  assert.equal(hidden.card.bio, null);
-  assert.equal(hidden.card.avatarMedia, null);
-  assert.equal(hidden.tiles.length, 8);
-  assert.ok(!widgetOf(hidden, 'stats'), 'a private tile\'s widget is not resolved');
-  assert.equal(widgetOf(hidden, 'bio').bio, null);
-  friends = await read(await core(B, 'GET', '/api/grev-home/friends'));
-  const fromList = friends.body.friends.find(friend => friend.userId === A).publicCard;
-  assert.equal(fromList.bio, '');
-  assert.equal(fromList.avatarMedia, null);
+  assert.equal(hidden.presence, null, 'a hidden status never reaches other members');
+  assert.equal(hidden.publicCard.showStatus, false);
+  assert.equal(hidden.card.bio, 'Edited in Grev Home', 'the rest of the profile still shows');
   const ownAgain = (await read(await device(A, 'GET', '/api/grev-home/profile'))).body.profile;
-  assert.equal(ownAgain.card.bio, 'Edited in Grev Home', 'the owner always sees their own fields');
-  assert.equal(ownAgain.privacy.fields.bio.visibility, 'private');
+  assert.equal(ownAgain.presence.activityText, 'Halo', 'the owner always sees their own status');
+  assert.ok(!('privacy' in ownAgain), 'the retired per-field privacy settings are gone');
+  assert.ok(!('backgroundPrimary' in ownAgain.card), 'the retired card colours are gone');
 
   // An older Grev Home (no widget support) saving the layout sends tiles without a `widget` key;
   // the stored widgets must survive. An explicit null (current clients) is a plain tile.
@@ -294,8 +327,8 @@ try {
   assert.equal((await api.saveProfileTilesForSync({ DB: db }, A, [tile(4, 0, { widget: 'nope' })])).ok, false);
 
   // Website management endpoints use the browser session and refuse other origins.
-  assert.equal((await read(await web('alice-session', 'GET', '/api/profile/favourites'))).body.items.length, 1);
-  const crossOrigin = await api.handleWebProfileWidgetsRequest(new Request('https://grev.dad/api/profile/favourites', {
+  assert.equal((await read(await web('alice-session', 'GET', '/api/v2/profile/favourites'))).body.items.length, 1);
+  const crossOrigin = await api.handleSiteApiRequest(new Request('https://grev.dad/api/v2/profile/favourites', {
     method: 'POST', headers: { Cookie: 'grev_session=alice-session', Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}'
   }), env);
   assert.equal(crossOrigin.status, 403);

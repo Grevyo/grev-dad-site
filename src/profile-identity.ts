@@ -1,14 +1,10 @@
 // The one identity a person has on grev.dad and in Grev Home: display name, headline, bio,
-// location, website, avatar and banner. Stored where the grev.dad profile editor already keeps
-// them (users.display_name, user_profiles, user_profile_media), so editing in either place edits
-// the same record. Grev Home's public card (grev_home_public_cards) now keeps only its display
-// options (theme, frame, which stats to show, status message) and reads identity through here.
-//
-// Reads apply the owner's grev.dad field privacy for the viewer, so a bio or avatar hidden on the
-// website is hidden from Grev Home friends lists too.
+// profile photo and banner. Stored in users.display_name, user_profiles and user_profile_media,
+// so editing in either place edits the same record. Grev Home's public card
+// (grev_home_public_cards) keeps only its display options (frame, photo shape, which stats show)
+// and reads identity through here.
 
-import { canView, type PrivacyRow, type PrivacyViewer } from './profile-privacy-hardening';
-import { validImageDataUrl } from './profile-media';
+import { dataUrlByteLength, validImageDataUrl, MAX_PROFILE_MEDIA_BYTES } from './shared/image-data-url';
 
 type Statement = {
   bind(...values: unknown[]): Statement;
@@ -24,99 +20,42 @@ export type IdentityDatabase = {
 export type CanonicalIdentity = {
   headline: string | null;
   bio: string | null;
-  location: string | null;
-  websiteUrl: string | null;
   avatarMedia: string | null;
   coverMedia: string | null;
 };
 
 export type IdentityPatch = Partial<CanonicalIdentity & { displayName: string }>;
 
+// The same limits as Grev Home's profile editor.
+export const MAX_DISPLAY_NAME_LENGTH = 50;
+export const MAX_HEADLINE_LENGTH = 60;
 export const MAX_BIO_LENGTH = 800;
-export const MAX_HEADLINE_LENGTH = 120;
-const MAX_PROFILE_MEDIA_BYTES = 8 * 1024 * 1024;
 const MAX_BATCH = 90;
 
-const EMPTY: CanonicalIdentity = { headline: null, bio: null, location: null, websiteUrl: null, avatarMedia: null, coverMedia: null };
+const EMPTY: CanonicalIdentity = { headline: null, bio: null, avatarMedia: null, coverMedia: null };
 
-type IdentityRow = {
-  user_id: string;
-  headline: string | null;
-  bio: string | null;
-  location: string | null;
-  website_url: string | null;
-  avatar_media: string | null;
-  cover_media: string | null;
-};
-
-/**
- * Canonical identity for each user, as `viewer` may see it. viewer null = trusted, unfiltered
- * (the owner reading their own record).
- */
-export async function readCanonicalIdentities(
-  db: IdentityDatabase,
-  userIds: string[],
-  viewer: PrivacyViewer | null
-): Promise<Map<string, CanonicalIdentity>> {
+/** Each user's identity, by user id. Users with nothing set get empty fields. */
+export async function readCanonicalIdentities(db: IdentityDatabase, userIds: string[]): Promise<Map<string, CanonicalIdentity>> {
   const result = new Map<string, CanonicalIdentity>();
   const unique = [...new Set(userIds.filter(Boolean))];
   for (let offset = 0; offset < unique.length; offset += MAX_BATCH) {
     const ids = unique.slice(offset, offset + MAX_BATCH);
     const marks = ids.map(() => '?').join(',');
-    const [profiles, media, privacy, groups] = await Promise.all([
-      db.prepare(`SELECT user_id,headline,bio,location,website_url,avatar_media,cover_media FROM user_profiles WHERE user_id IN (${marks})`)
-        .bind(...ids).all<IdentityRow>(),
+    const [profiles, media] = await Promise.all([
+      db.prepare(`SELECT user_id,headline,bio FROM user_profiles WHERE user_id IN (${marks})`)
+        .bind(...ids).all<{ user_id: string; headline: string | null; bio: string | null }>(),
       db.prepare(`SELECT user_id,media_slot,media_data FROM user_profile_media WHERE user_id IN (${marks})`)
-        .bind(...ids).all<{ user_id: string; media_slot: 'avatar' | 'cover'; media_data: string }>(),
-      viewer
-        ? db.prepare(`SELECT user_id,field_key AS key,visibility,group_id FROM user_profile_field_privacy WHERE user_id IN (${marks})`)
-          .bind(...ids).all<PrivacyRow & { user_id: string }>()
-        : Promise.resolve({ results: [] as (PrivacyRow & { user_id: string })[] }),
-      viewer
-        ? db.prepare(`
-            SELECT owner.user_id,owner.group_id FROM group_memberships owner
-            JOIN group_memberships viewer ON viewer.group_id=owner.group_id
-            WHERE owner.user_id IN (${marks}) AND viewer.user_id=?
-          `).bind(...ids, viewer.id).all<{ user_id: string; group_id: string }>()
-        : Promise.resolve({ results: [] as { user_id: string; group_id: string }[] })
+        .bind(...ids).all<{ user_id: string; media_slot: 'avatar' | 'cover'; media_data: string }>()
     ]);
-    const profileById = new Map(profiles.results.map(row => [row.user_id, row]));
-    const mediaById = new Map<string, Map<string, string>>();
-    for (const row of media.results) {
-      const slots = mediaById.get(row.user_id) ?? new Map<string, string>();
-      slots.set(row.media_slot, row.media_data);
-      mediaById.set(row.user_id, slots);
-    }
-    for (const id of ids) {
-      const row = profileById.get(id);
-      const slots = mediaById.get(id);
-      const identity: CanonicalIdentity = {
-        headline: row?.headline ?? null,
-        bio: row?.bio ?? null,
-        location: row?.location ?? null,
-        websiteUrl: row?.website_url ?? null,
-        avatarMedia: slots?.get('avatar') ?? row?.avatar_media ?? null,
-        coverMedia: slots?.get('cover') ?? row?.cover_media ?? null
-      };
-      if (viewer && viewer.id !== id) {
-        const rules = new Map(privacy.results.filter(rule => rule.user_id === id).map(rule => [rule.key, rule]));
-        const shared = new Set(groups.results.filter(group => group.user_id === id).map(group => group.group_id));
-        const visible = (key: string) => canView(rules.get(key), false, viewer, shared);
-        if (!visible('headline')) identity.headline = null;
-        if (!visible('bio')) identity.bio = null;
-        if (!visible('location')) identity.location = null;
-        if (!visible('website')) identity.websiteUrl = null;
-        if (!visible('avatar')) identity.avatarMedia = null;
-        if (!visible('cover')) identity.coverMedia = null;
-      }
-      result.set(id, identity);
-    }
+    for (const id of ids) result.set(id, { ...EMPTY });
+    for (const row of profiles.results) Object.assign(result.get(row.user_id)!, { headline: row.headline, bio: row.bio });
+    for (const row of media.results) result.get(row.user_id)![row.media_slot === 'avatar' ? 'avatarMedia' : 'coverMedia'] = row.media_data;
   }
   return result;
 }
 
-export async function readCanonicalIdentity(db: IdentityDatabase, userId: string, viewer: PrivacyViewer | null): Promise<CanonicalIdentity> {
-  return (await readCanonicalIdentities(db, [userId], viewer)).get(userId) ?? { ...EMPTY };
+export async function readCanonicalIdentity(db: IdentityDatabase, userId: string): Promise<CanonicalIdentity> {
+  return (await readCanonicalIdentities(db, [userId])).get(userId) ?? { ...EMPTY };
 }
 
 function cleanOptional(value: unknown, maximum: number): string | null | undefined {
@@ -125,12 +64,6 @@ function cleanOptional(value: unknown, maximum: number): string | null | undefin
   const trimmed = value.trim();
   if (!trimmed) return null;
   return trimmed.length <= maximum ? trimmed : undefined;
-}
-
-function dataUrlBytes(value: string): number {
-  const encoded = value.slice(value.indexOf(',') + 1);
-  const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0;
-  return Math.floor(encoded.length * 3 / 4) - padding;
 }
 
 /**
@@ -142,28 +75,18 @@ export function identityPatchFromInput(input: Record<string, unknown>): Identity
   const patch: IdentityPatch = {};
   if ('displayName' in input) {
     const name = typeof input.displayName === 'string' ? input.displayName.trim() : '';
-    if (name.length < 1 || name.length > 60) return 'Display names must be 1 to 60 characters.';
+    if (name.length < 1 || name.length > MAX_DISPLAY_NAME_LENGTH) return `Display names must be 1 to ${MAX_DISPLAY_NAME_LENGTH} characters.`;
     patch.displayName = name;
   }
   const texts: [keyof CanonicalIdentity, number, string][] = [
-    ['headline', MAX_HEADLINE_LENGTH, 'Headlines can be up to 120 characters.'],
-    ['bio', MAX_BIO_LENGTH, 'Bios can be up to 800 characters.'],
-    ['location', 100, 'Locations can be up to 100 characters.'],
-    ['websiteUrl', 500, 'Website addresses can be up to 500 characters.']
+    ['headline', MAX_HEADLINE_LENGTH, `Headlines can be up to ${MAX_HEADLINE_LENGTH} characters.`],
+    ['bio', MAX_BIO_LENGTH, `About can be up to ${MAX_BIO_LENGTH} characters.`]
   ];
   for (const [key, maximum, message] of texts) {
     if (!(key in input)) continue;
     const value = cleanOptional(input[key], maximum);
     if (value === undefined) return message;
     (patch as Record<string, unknown>)[key] = value;
-  }
-  if (patch.websiteUrl) {
-    try {
-      const url = new URL(patch.websiteUrl);
-      if (url.protocol !== 'https:' && url.protocol !== 'http:') return 'Website addresses must start with http:// or https://.';
-    } catch {
-      return 'Enter a valid website address.';
-    }
   }
   for (const key of ['avatarMedia', 'coverMedia'] as const) {
     if (!(key in input)) continue;
@@ -180,18 +103,15 @@ export async function writeCanonicalIdentity(db: IdentityDatabase, userId: strin
   const now = Math.floor(Date.now() / 1000);
   const touchesMedia = 'avatarMedia' in patch || 'coverMedia' in patch;
   if (touchesMedia) {
-    const [tileMedia, cardTileMedia, current] = await Promise.all([
+    const [tileMedia, current] = await Promise.all([
       db.prepare(`SELECT background_media FROM user_profile_tiles WHERE user_id=? AND background_media IS NOT NULL`)
         .bind(userId).all<{ background_media: string }>(),
-      db.prepare(`SELECT media_data FROM user_profile_card_tile_media WHERE user_id=?`)
-        .bind(userId).all<{ media_data: string }>().catch(() => ({ results: [] as { media_data: string }[] })),
-      readCanonicalIdentity(db, userId, null)
+      readCanonicalIdentity(db, userId)
     ]);
     const avatar = 'avatarMedia' in patch ? patch.avatarMedia : current.avatarMedia;
     const cover = 'coverMedia' in patch ? patch.coverMedia : current.coverMedia;
-    const total = [avatar, cover].reduce((sum, media) => sum + (media ? dataUrlBytes(media) : 0), 0)
-      + tileMedia.results.reduce((sum, row) => sum + dataUrlBytes(row.background_media), 0)
-      + cardTileMedia.results.reduce((sum, row) => sum + dataUrlBytes(row.media_data), 0);
+    const total = [avatar, cover].reduce((sum, media) => sum + (media ? dataUrlByteLength(media) : 0), 0)
+      + tileMedia.results.reduce((sum, row) => sum + dataUrlByteLength(row.background_media), 0);
     if (total > MAX_PROFILE_MEDIA_BYTES) return 'Profile pictures and all profile tile media may use up to 8 MB in total.';
   }
 
@@ -199,23 +119,18 @@ export async function writeCanonicalIdentity(db: IdentityDatabase, userId: strin
   if (patch.displayName !== undefined) {
     statements.push(db.prepare(`UPDATE users SET display_name=?,updated_at=? WHERE id=?`).bind(patch.displayName, now, userId));
   }
-  const columns: [keyof CanonicalIdentity, string][] = [
-    ['headline', 'headline'], ['bio', 'bio'], ['location', 'location'], ['websiteUrl', 'website_url']
-  ];
+  const columns: [keyof CanonicalIdentity, string][] = [['headline', 'headline'], ['bio', 'bio']];
   const changed = columns.filter(([key]) => key in patch);
-  if (changed.length || touchesMedia) {
+  if (changed.length) {
     statements.push(db.prepare(`INSERT INTO user_profiles(user_id,updated_at) VALUES(?,?) ON CONFLICT(user_id) DO NOTHING`).bind(userId, now));
   }
   if (changed.length) {
     statements.push(db.prepare(`UPDATE user_profiles SET ${changed.map(([, column]) => `${column}=?`).join(',')},updated_at=? WHERE user_id=?`)
       .bind(...changed.map(([key]) => patch[key] ?? null), now, userId));
   }
-  for (const [key, slot, legacy] of [['avatarMedia', 'avatar', 'avatar_media'], ['coverMedia', 'cover', 'cover_media']] as const) {
+  for (const [key, slot] of [['avatarMedia', 'avatar'], ['coverMedia', 'cover']] as const) {
     if (!(key in patch)) continue;
     const media = patch[key];
-    // The website keeps media in user_profile_media; the legacy column is cleared so it can
-    // never shadow a removal.
-    statements.push(db.prepare(`UPDATE user_profiles SET ${legacy}=NULL WHERE user_id=?`).bind(userId));
     statements.push(media
       ? db.prepare(`
           INSERT INTO user_profile_media(user_id,media_slot,media_data,updated_at) VALUES(?,?,?,?)

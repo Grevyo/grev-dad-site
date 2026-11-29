@@ -50,17 +50,13 @@ function profileCard(profile, ctx) {
   const card = profile.card ?? {};
   // Which stats show, the frame and the photo shape are the card options shared with Grev Home.
   const options = profile.publicCard ?? {};
-  // A field shows only when the owner's card option allows it AND their privacy settings let this
-  // viewer see it (the server clears card.showUsername / showStatus for viewers they exclude).
-  const shows = (key) => options[key] !== false && card[key] !== false;
+  // Your own card shows exactly what others see. The server also leaves a hidden status out.
+  const shows = (key) => options[key] !== false;
   const presence = presenceText(profile.presence);
   const frame = ['role', 'clean', 'glow', 'double'].includes(options.frame) ? options.frame : 'role';
   const el = h('section', { class: `pcard frame-${frame}`, 'aria-label': 'Profile card' });
-  el.style.background = card.coverMedia
-    ? `linear-gradient(180deg,rgba(8,10,13,.35),rgba(8,10,13,.92)), center/cover no-repeat url("${card.coverMedia}")`
-    : `linear-gradient(${card.backgroundAngle ?? 135}deg, ${card.backgroundPrimary ?? '#11161d'}, ${card.backgroundSecondary ?? '#3157c9'})`;
-  el.style.color = card.textColour ?? '#f4f7fb';
-  // The border comes from the frame option (shared with Grev Home), not a custom colour.
+  // The theme colours, with the banner behind them when there is one. The border is the frame.
+  if (card.coverMedia) el.style.background = `linear-gradient(180deg,rgba(8,10,13,.35),rgba(8,10,13,.92)), center/cover no-repeat url("${card.coverMedia}")`;
   const actions = h('div', { class: 'row' });
   if (profile.isSelf) actions.append(h('a', { class: 'btn sm', href: '/settings' }, icon('settings'), 'Edit details'));
   else if (profile.relationship === 'friend') actions.append(h('a', { class: 'btn sm accent', href: `/friends/${profile.id}` }, icon('send'), 'Message'));

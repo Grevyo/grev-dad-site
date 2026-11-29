@@ -4,8 +4,8 @@ Server half of Grev Home's `docs/CLOUD_SAVES.md`. Implemented in `src/grev-home-
 
 ## Storage
 
-- Archives live in R2 under the `GREV_HOME_SAVES` binding (`grev-dad-saves-dev`,
-  `grev-dad-saves-pbe`, `grev-dad-saves`). Deploy workflows create the bucket if missing.
+- Archives live in R2 under the `GREV_HOME_SAVES` binding (`grev-dad-saves-dev` locally,
+  `grev-dad-saves` in production). Deploy workflows create the bucket if missing.
 - `grev_home_cloud_saves` (D1) points at the current archive per `(user_id, app_id)`.
   Saves follow the grev.dad account, so every device linked to that account sees the
   same save. App IDs are case-insensitive.
