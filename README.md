@@ -40,5 +40,6 @@ node scripts/e2e-grev-home-client.mjs http://localhost:8787
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN` (Workers, D1 and **Workers R2 Storage: Edit**)
 - `LADMIN_BOOTSTRAP_PASSWORD` (the protected Owner account the deploy configures)
+- `RETROACHIEVEMENTS_API_KEY` (optional: the RetroAchievements Web API key, set on the worker each deploy)
 
 Secrets live only in GitHub and Cloudflare, never in this repository.
