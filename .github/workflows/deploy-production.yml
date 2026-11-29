@@ -74,6 +74,20 @@ jobs:
       - name: Deploy production
         run: bash scripts/deploy-worker.sh production grev-dad-saves
 
+      # The RetroAchievements Web API key lives in the RETROACHIEVEMENTS_API_KEY repository secret
+      # and is copied onto the worker as a secret on each deploy. Without it, the widget still
+      # saves usernames and says RetroAchievements isn't configured.
+      - name: Set the RetroAchievements key
+        env:
+          RETROACHIEVEMENTS_API_KEY: ${{ secrets.RETROACHIEVEMENTS_API_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$RETROACHIEVEMENTS_API_KEY" ]; then
+            echo "::notice::No RETROACHIEVEMENTS_API_KEY repository secret; skipping."
+            exit 0
+          fi
+          printf '%s' "$RETROACHIEVEMENTS_API_KEY" | npx wrangler secret put RETROACHIEVEMENTS_API_KEY --env production
+
       - name: Verify LADMIN login end to end
         shell: bash
         run: |
