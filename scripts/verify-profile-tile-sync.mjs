@@ -60,6 +60,8 @@ async function main() {
       CREATE TABLE grev_home_tokens (id TEXT PRIMARY KEY, link_id TEXT NOT NULL REFERENCES grev_home_links(id),
         token_hash TEXT NOT NULL UNIQUE, device_name TEXT NOT NULL DEFAULT '', local_grev_id TEXT,
         created_at INTEGER NOT NULL, last_used_at INTEGER, expires_at INTEGER NOT NULL, revoked_at INTEGER);
+      CREATE TABLE user_profile_canvas_positions (user_id TEXT PRIMARY KEY, card_x INTEGER NOT NULL, card_y INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL);
       CREATE TABLE user_profile_tiles (user_id TEXT NOT NULL REFERENCES users(id), tile_id TEXT NOT NULL,
         tile_type TEXT NOT NULL, position INTEGER NOT NULL, grid_x INTEGER NOT NULL, grid_y INTEGER NOT NULL,
         tile_width INTEGER NOT NULL, tile_height INTEGER NOT NULL, title TEXT, body TEXT, link_label TEXT,
@@ -131,6 +133,18 @@ async function main() {
     }));
     const overLimit = await readJson(await authed('PUT', { tiles: tooMany }));
     assert.equal(overLimit.ok, false, 'more than 40 tiles must be rejected on the sync path exactly as on /api/profile');
+
+    // --- saving, even an empty layout, marks it arranged so grev.dad stops serving the starter layout ---
+    const cleared = await readJson(await authed('PUT', { tiles: [] }));
+    assert.equal(cleared.ok, true, 'an empty layout can be saved');
+    assert.equal((await readJson(await authed('GET'))).tiles.length, 0, 'the empty layout is kept');
+    const placed = sqlite.prepare('SELECT card_x,card_y FROM user_profile_canvas_positions').all();
+    assert.equal(placed.length, 1, 'a sync save places the card');
+    assert.deepEqual({ ...placed[0] }, { card_x: 0, card_y: 0 }, 'at its default corner');
+    sqlite.prepare('UPDATE user_profile_canvas_positions SET card_x=4,card_y=2').run();
+    await authed('PUT', { tiles: [] });
+    assert.deepEqual({ ...sqlite.prepare('SELECT card_x,card_y FROM user_profile_canvas_positions').get() }, { card_x: 4, card_y: 2 },
+      'a sync save never moves a card placed on the website');
 
     console.log('Profile tile sync passed: auth, empty-layout restore signal, save/round-trip, and shared validation on the sync path.');
   } finally {
