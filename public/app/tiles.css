@@ -126,3 +126,12 @@ dialog.sheet.wide{width:min(760px,calc(100% - 32px))}
 .tg-themes{display:flex;flex-wrap:wrap;gap:8px}
 .tg-themes button{width:46px;height:46px;border:2px solid;cursor:pointer;font-weight:800;transition:transform .2s var(--spring,ease),box-shadow .2s}
 .tg-themes button:hover{transform:translateY(-3px) scale(1.06);box-shadow:4px 4px 0 #000}
+
+/* Profile card options shared with Grev Home: photo shape and frame. */
+.pcard .avatar.shape-circle{border-radius:50%}
+.pcard .avatar.shape-rounded{border-radius:18px}
+.pcard .avatar.shape-square{border-radius:0}
+.pcard.frame-role{border:2px solid var(--accent)}
+.pcard.frame-clean{border:1px solid transparent;box-shadow:8px 8px 0 #000}
+.pcard.frame-glow{border:1px solid var(--accent);box-shadow:8px 8px 0 #000,0 0 28px rgba(125,147,255,.45)}
+.pcard.frame-double{border:4px double var(--accent-strong)}

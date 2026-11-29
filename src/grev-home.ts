@@ -943,7 +943,7 @@ async function dispatchSocialRoute(request: Request, env: GrevHomeEnv, context: 
  */
 export async function handleWebSocialRequest(request: Request, env: GrevHomeEnv): Promise<Response | null> {
   const url = new URL(request.url);
-  const match = url.pathname.match(/^\/api\/v2\/((?:friends|friend-requests|users|presence)(?:\/.*)?)$/);
+  const match = url.pathname.match(/^\/api\/v2\/((?:friends|friend-requests|users|presence|public-card)(?:\/.*)?)$/);
   if (!match) return null;
   if (request.method !== 'GET' && !sameOrigin(request)) return json({ ok:false, message:'Origin rejected.' }, 403);
   const user = await getBrowserUser(request, env);

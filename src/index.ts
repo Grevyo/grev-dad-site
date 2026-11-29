@@ -63,9 +63,15 @@ async function handleApi(request:Request,env:Env,path:string):Promise<Response>{
   if(!sameOrigin(request))return json({ok:false,message:'Origin rejected.'},{status:403});
 
   if(path==='/api/auth/signup'&&request.method==='POST'){
-    const data=await readBody(request),username=String(data.username??'').trim(),displayName=String(data.displayName??'').trim(),emailValue=String(data.email??'').trim().toLowerCase(),password=String(data.password??'');
+    const data=await readBody(request),username=String(data.username??'').trim(),emailValue=String(data.email??'').trim().toLowerCase(),password=String(data.password??'');
+    // Display name is optional and starts as the username, the same as a new Grev Home account.
+    const displayName=String(data.displayName??'').trim()||username;
     const email=emailValue||null;
-    if(!/^[A-Za-z0-9_]{3,24}$/.test(username)||displayName.length<1||displayName.length>60||(email!==null&&!/^\S+@\S+\.\S+$/.test(email))||password.length<12)return json({ok:false,message:'Check the sign-up fields. Passwords need at least 12 characters.'},{status:400});
+    const problem=!/^[A-Za-z0-9_]{3,24}$/.test(username)?'Usernames are 3 to 24 letters, numbers or underscores.'
+      :displayName.length>50?'Display names can be up to 50 characters.'
+      :email!==null&&!/^\S+@\S+\.\S+$/.test(email)?'Enter a valid email address, or leave it blank.'
+      :password.length<12?'Passwords need at least 12 characters.':null;
+    if(problem)return json({ok:false,message:problem},{status:400});
     const id=crypto.randomUUID(),now=Math.floor(Date.now()/1000),hashed=await hashPassword(password);
     try{await env.DB.batch([
       env.DB.prepare(`INSERT INTO users(id,username,email,display_name,status,is_verified,is_owner,created_at,updated_at) VALUES(?,?,?,?,'active',0,0,?,?)`).bind(id,username,email,displayName,now,now),

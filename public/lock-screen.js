@@ -16,10 +16,12 @@
 
   const release = () => root.classList.remove('gd-lock-pending');
 
-  // Coming back from the sign-up page you've already unlocked: just build the form in.
+  // Coming back from the sign-up page you've already unlocked, and a link with somewhere to go
+  // (?next=, e.g. approving a Grev Home link or opening a friend's profile) skips the lock: the
+  // visitor came here to do something, so show the form straight away.
   let fromSignup = false;
   try { const ref = new URL(document.referrer); fromSignup = ref.origin === location.origin && ref.pathname === '/signup'; } catch {}
-  if (fromSignup) {
+  if (fromSignup || new URLSearchParams(location.search).has('next')) {
     release();
     root.classList.add('gd-reveal');
     document.querySelector('#login-form input[name="identifier"]')?.focus({ preventScroll: true });

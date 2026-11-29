@@ -101,6 +101,8 @@ export function applyPrivacyToProfile(profile: Record<string, unknown>, privacy:
     if (!can('username')) { card.showUsername = false; profile.username = null; }
     if (!can('status')) {
       card.showStatus = false;
+      // Online state and the game being played are status too: never send them to this viewer.
+      profile.presence = null;
       profile.isVerified = null;
       profile.isOwner = null;
       profile.isAdmin = null;

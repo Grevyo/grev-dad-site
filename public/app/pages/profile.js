@@ -48,13 +48,19 @@ function presenceText(p) {
 
 function profileCard(profile, ctx) {
   const card = profile.card ?? {};
+  // Which stats show, the frame and the photo shape are the card options shared with Grev Home.
+  const options = profile.publicCard ?? {};
+  // A field shows only when the owner's card option allows it AND their privacy settings let this
+  // viewer see it (the server clears card.showUsername / showStatus for viewers they exclude).
+  const shows = (key) => options[key] !== false && card[key] !== false;
   const presence = presenceText(profile.presence);
-  const el = h('section', { class: 'pcard', 'aria-label': 'Profile card' });
+  const frame = ['role', 'clean', 'glow', 'double'].includes(options.frame) ? options.frame : 'role';
+  const el = h('section', { class: `pcard frame-${frame}`, 'aria-label': 'Profile card' });
   el.style.background = card.coverMedia
     ? `linear-gradient(180deg,rgba(8,10,13,.35),rgba(8,10,13,.92)), center/cover no-repeat url("${card.coverMedia}")`
     : `linear-gradient(${card.backgroundAngle ?? 135}deg, ${card.backgroundPrimary ?? '#11161d'}, ${card.backgroundSecondary ?? '#3157c9'})`;
   el.style.color = card.textColour ?? '#f4f7fb';
-  el.style.borderColor = card.borderColour ?? '#526074';
+  // The border comes from the frame option (shared with Grev Home), not a custom colour.
   const actions = h('div', { class: 'row' });
   if (profile.isSelf) actions.append(h('a', { class: 'btn sm', href: '/settings' }, icon('settings'), 'Edit details'));
   else if (profile.relationship === 'friend') actions.append(h('a', { class: 'btn sm accent', href: `/friends/${profile.id}` }, icon('send'), 'Message'));
@@ -67,16 +73,19 @@ function profileCard(profile, ctx) {
     });
     actions.append(add);
   }
+  const photo = avatar({ displayName: profile.displayName, avatarMedia: card.avatarMedia }, 'lg');
+  photo.classList.add(`shape-${['circle', 'rounded', 'square'].includes(options.avatarShape) ? options.avatarShape : 'circle'}`);
   el.append(...[
-    avatar({ displayName: profile.displayName, avatarMedia: card.avatarMedia }, 'lg'),
-    h('div', {}, h('h1', { text: profile.displayName }), card.showUsername !== false ? h('div', { class: 'handle', text: `@${profile.username}` }) : null),
+    photo,
+    h('div', {}, h('h1', { text: profile.displayName }), shows('showUsername') && profile.username ? h('div', { class: 'handle', text: `@${profile.username}` }) : null),
     card.headline ? h('p', { class: 'headline', text: card.headline }) : null,
-    card.showStatus !== false && profile.presence ? h('div', { class: 'presence' }, h('span', { class: `dot${presence.online ? ' on' : ''}` }), presence.text) : null,
+    shows('showStatus') && profile.presence ? h('div', { class: 'presence' }, h('span', { class: `dot${presence.online ? ' on' : ''}` }), presence.text) : null,
     h('div', { class: 'meta' },
-      h('span', { class: 'badge', text: `Level ${profile.level}` }),
+      shows('showLevel') ? h('span', { class: 'badge', text: `Level ${profile.level}` }) : null,
+      shows('showXp') ? h('span', { class: 'badge', text: `${Number(profile.totalXp ?? 0).toLocaleString()} XP` }) : null,
       profile.isVerified ? h('span', { class: 'badge', text: 'Verified' }) : null,
       profile.relationship === 'friend' ? h('span', { class: 'badge', text: 'Friend' }) : null,
-      card.showMemberSince !== false && profile.createdAt ? h('span', { class: 'badge', text: `Joined ${new Date(profile.createdAt * 1000).toLocaleDateString([], { month: 'short', year: 'numeric' })}` }) : null),
+      profile.createdAt ? h('span', { class: 'badge', text: `Joined ${new Date(profile.createdAt * 1000).toLocaleDateString([], { month: 'short', year: 'numeric' })}` }) : null),
     actions].filter(Boolean));
   return el;
 }

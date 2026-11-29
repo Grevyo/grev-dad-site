@@ -1,9 +1,43 @@
 // Log in and sign up. After signing in, go back to where you were heading (?next=) or Home.
 (() => {
-  const next = () => {
-    const value = new URLSearchParams(location.search).get('next');
-    return value && value.startsWith('/') && !value.startsWith('//') ? value : '/home';
-  };
+  const params = new URLSearchParams(location.search);
+  const safeNext = (() => {
+    const value = params.get('next');
+    return value && value.startsWith('/') && !value.startsWith('//') ? value : null;
+  })();
+  const next = () => safeNext ?? '/home';
+
+  // Switching between log in and sign up keeps where you were heading, so someone approving a
+  // Grev Home link who needs an account still lands on the approval afterwards.
+  if (safeNext) {
+    document.querySelectorAll('a[href="/signup"], a[href="/login"]').forEach(link => {
+      link.href = `${link.getAttribute('href')}?next=${encodeURIComponent(safeNext)}`;
+    });
+  }
+
+  // Arriving from Grev Home with a link code: say why you're here, and drop the download card
+  // (you already have Grev Home).
+  const linkCode = (() => {
+    if (!safeNext) return null;
+    try {
+      const target = new URL(safeNext, location.origin);
+      return target.pathname === '/grev-home' ? (target.searchParams.get('code') || '').toUpperCase() : null;
+    } catch { return null; }
+  })();
+  if (linkCode !== null) {
+    document.querySelector('.grev-home-download')?.remove();
+    const card = document.querySelector('.auth-card');
+    const isSignup = Boolean(document.getElementById('signup-form'));
+    const note = document.createElement('div');
+    note.className = 'link-context';
+    note.innerHTML = '<strong></strong><span></span>';
+    note.querySelector('strong').textContent = linkCode ? `Linking Grev Home · code ${linkCode}` : 'Linking Grev Home';
+    note.querySelector('span').textContent = isSignup
+      ? 'Create your grev.dad account and you will go straight to approving your console.'
+      : 'Log in, or create a grev.dad account, and you will go straight to approving your console.';
+    card?.prepend(note);
+  }
+
   const message = document.getElementById('message');
   const wire = (id, endpoint, build, fallback) => {
     const form = document.getElementById(id);
