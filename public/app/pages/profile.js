@@ -50,7 +50,9 @@ function profileCard(profile, ctx) {
   const card = profile.card ?? {};
   // Which stats show, the frame and the photo shape are the card options shared with Grev Home.
   const options = profile.publicCard ?? {};
-  const shows = (key) => options[key] !== false;
+  // A field shows only when the owner's card option allows it AND their privacy settings let this
+  // viewer see it (the server clears card.showUsername / showStatus for viewers they exclude).
+  const shows = (key) => options[key] !== false && card[key] !== false;
   const presence = presenceText(profile.presence);
   const frame = ['role', 'clean', 'glow', 'double'].includes(options.frame) ? options.frame : 'role';
   const el = h('section', { class: `pcard frame-${frame}`, 'aria-label': 'Profile card' });
@@ -75,7 +77,7 @@ function profileCard(profile, ctx) {
   photo.classList.add(`shape-${['circle', 'rounded', 'square'].includes(options.avatarShape) ? options.avatarShape : 'circle'}`);
   el.append(...[
     photo,
-    h('div', {}, h('h1', { text: profile.displayName }), shows('showUsername') ? h('div', { class: 'handle', text: `@${profile.username}` }) : null),
+    h('div', {}, h('h1', { text: profile.displayName }), shows('showUsername') && profile.username ? h('div', { class: 'handle', text: `@${profile.username}` }) : null),
     card.headline ? h('p', { class: 'headline', text: card.headline }) : null,
     shows('showStatus') && profile.presence ? h('div', { class: 'presence' }, h('span', { class: `dot${presence.online ? ' on' : ''}` }), presence.text) : null,
     h('div', { class: 'meta' },
