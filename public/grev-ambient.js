@@ -63,7 +63,10 @@ html.gx-bg{background-image:radial-gradient(1100px 620px at 50% -12%,rgba(125,14
 .gd-cursor.link .gd-fill-link{opacity:1}
 .gd-cursor.down svg{transform:scale(.86)}
 .gd-cursor.link.down svg{transform:rotate(-10deg) scale(.94)}
-.grev-trail{position:fixed;inset:0;width:100%;height:100%;z-index:2147483646;pointer-events:none}`;
+.grev-trail{position:fixed;inset:0;width:100%;height:100%;z-index:2147483646;pointer-events:none}
+.gd-cursor[popover],.grev-trail[popover]{margin:0;padding:0;border:0;background:transparent;color:inherit;overflow:visible}
+.gd-cursor[popover]{inset:auto;left:0;top:0;width:auto;height:auto}
+.grev-trail[popover]{inset:0;width:100%;height:100%}`;
   document.head.append(style);
 
   const start = () => {
@@ -175,6 +178,34 @@ html.gx-bg{background-image:radial-gradient(1100px 620px at 50% -12%,rgba(125,14
     apply(prefs);
   }
 
+  // --- staying above pop-up windows ---------------------------------------------------------------
+  // Pop-up windows are modal <dialog>s, which the browser draws in its "top layer", above anything
+  // a z-index can reach. The cursor and trail join that layer as manual popovers, and each time a
+  // window opens they are shown again, which puts them back on top of it. Browsers without
+  // popovers get the overlays moved into the open window instead.
+  const overlays = new Set();
+  const popovers = typeof HTMLElement.prototype.showPopover === 'function';
+  const topDialog = () => [...document.querySelectorAll('dialog[open]')].pop() ?? null;
+  function raise(el) {
+    if (!el.isConnected) return;
+    if (popovers) {
+      try { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } catch {}
+      return;
+    }
+    const host = topDialog() ?? document.body;
+    if (el.parentElement !== host) host.append(el);
+  }
+  function addOverlay(el) {
+    if (popovers) el.popover = 'manual';
+    document.body.append(el);
+    overlays.add(el);
+    raise(el);
+  }
+  function removeOverlay(el) { overlays.delete(el); el.remove(); }
+  new MutationObserver((changes) => {
+    if (changes.some(c => c.target instanceof HTMLDialogElement)) overlays.forEach(raise);
+  }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
+
   // --- custom cursor -----------------------------------------------------------------------------
   function cursor() {
     // An arrow pointer in the site's colours. Its tip is the hotspot, so it clicks exactly where the
@@ -216,8 +247,8 @@ html.gx-bg{background-image:radial-gradient(1100px 620px at 50% -12%,rgba(125,14
     const apply = (p) => {
       on = p.cursor && finePointer.matches;
       document.documentElement.classList.toggle('gd-cursor-on', on);
-      if (on) { if (!el.isConnected) document.body.append(el); }
-      else el.remove();
+      if (on) { if (!el.isConnected) addOverlay(el); }
+      else removeOverlay(el);
     };
     listeners.add(apply);
     finePointer.addEventListener?.('change', () => apply(prefs));
@@ -286,8 +317,8 @@ html.gx-bg{background-image:radial-gradient(1100px 620px at 50% -12%,rgba(125,14
 
     const apply = (p) => {
       on = p.trail && finePointer.matches && !reduceMotion;
-      if (on) { if (!canvas.isConnected) { document.body.append(canvas); resize(); } }
-      else { canvas.remove(); bits.length = 0; lastX = lastY = null; }
+      if (on) { if (!canvas.isConnected) { addOverlay(canvas); resize(); } }
+      else { removeOverlay(canvas); bits.length = 0; lastX = lastY = null; }
     };
     listeners.add(apply);
     finePointer.addEventListener?.('change', () => apply(prefs));
