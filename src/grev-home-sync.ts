@@ -440,5 +440,9 @@ async function putProfileTiles(request: Request, env: GrevHomeSyncEnv, context: 
   }
   const result = await saveProfileTilesForSync(env, context.userId, body.tiles);
   if (!result.ok) return json({ ok:false, message:result.message }, 400);
+  // A saved layout is an arranged one, even when it is empty: placing the card (where it already
+  // is, or the default corner) stops grev.dad serving the starter layout in its place.
+  await env.DB.prepare(`INSERT INTO user_profile_canvas_positions(user_id,card_x,card_y,updated_at) VALUES(?,0,0,?)
+    ON CONFLICT(user_id) DO NOTHING`).bind(context.userId, result.updatedAt).run();
   return json({ ok:true, apiVersion:API_VERSION, tiles:result.tiles, updatedAt:result.updatedAt });
 }

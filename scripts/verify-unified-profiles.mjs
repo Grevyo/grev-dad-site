@@ -173,6 +173,20 @@ try {
 
   const widgetTiles = ['recent-games', 'game-activity', 'most-played', 'favourite-games', 'best-friends', 'bio', 'stats', 'achievements', 'retroachievements']
     .map((widget, index) => tile(4 + (index % 2) * 2, index * 2, { widget, widgetConfig: widget === 'recent-games' ? { count: 2 } : {} }));
+  // A profile that has never been arranged gets the starter layout, served but not stored.
+  const env0 = { DB: db, APP_ENV: 'development' };
+  const fresh = await api.buildProfileDocument(env0, C, { id: C, isVerified: true, isAdmin: false }, true);
+  assert.equal(fresh.starterLayout, true);
+  assert.deepEqual(fresh.tiles.map(t => t.widget), ['recent-games', 'stats', 'achievements', 'most-played']);
+  assert.ok(fresh.tiles.every(t => !(t.x < 4 && t.y < 6)), 'starter tiles stay clear of the profile card');
+  assert.equal(Object.keys(fresh.widgets).length, 4, 'starter widgets resolve');
+  assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM user_profile_tiles WHERE user_id=?`).get(C).n, 0, 'the starter layout is not stored');
+  // Placing the card (every layout save does) means the member arranged it, even with no tiles.
+  sqlite.prepare(`INSERT INTO user_profile_canvas_positions(user_id,card_x,card_y,updated_at) VALUES(?,0,0,?)`).run(C, now);
+  const arranged = await api.buildProfileDocument(env0, C, { id: C, isVerified: true, isAdmin: false }, true);
+  assert.equal(arranged.starterLayout, false);
+  assert.equal(arranged.tiles.length, 0, 'a layout saved empty stays empty');
+
   const saved = await api.saveProfileTilesForSync({ DB: db }, A, widgetTiles);
   assert.equal(saved.ok, true, saved.message);
 

@@ -22,7 +22,9 @@ export async function render(container, ctx) {
   container.replaceChildren(
     h('header', { class: 'page-head' }, h('div', {}, h('p', { class: 'eyebrow', text: profile.isSelf ? 'Your profile' : 'Profile' }),
       h('h1', { text: profile.displayName })),
-      profile.isSelf ? h('p', { class: 'muted small', text: 'Your tiles also show on your Grev Home profile.' }) : null),
+      profile.isSelf ? h('p', { class: 'muted small', text: profile.starterLayout
+        ? 'A starter layout to begin with. Edit tiles to make it yours; it shows on your Grev Home profile too.'
+        : 'Your tiles also show on your Grev Home profile.' }) : null),
     host);
 
   const grid = createTileGrid({

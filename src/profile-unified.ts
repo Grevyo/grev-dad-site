@@ -19,7 +19,7 @@
 // shows to others.
 
 import { getDeviceContext, cleanPublicCard, presencePayload, type GrevHomeEnv } from './grev-home';
-import { getProfileTilesForSync, GRID_COLUMNS, MAX_GRID_Y, MAX_TILE_WIDTH, MAX_TILE_HEIGHT } from './profile';
+import { getProfileTilesForSync, tileFromInput, GRID_COLUMNS, MAX_GRID_Y, MAX_TILE_WIDTH, MAX_TILE_HEIGHT } from './profile';
 import { identityPatchFromInput, readCanonicalIdentity, writeCanonicalIdentity, type IdentityDatabase } from './profile-identity';
 import { PROFILE_WIDGETS, widgetCount, type ProfileWidget, type WidgetConfig } from './profile-widgets';
 import { json } from './shared/http-security';
@@ -416,6 +416,23 @@ async function readPublicCardOptions(db: Db, userId: string): Promise<Record<str
 }
 
 /**
+ * The starter layout for a profile that has never been arranged: recent games and stats beside the
+ * profile card, achievements and most played below it. It is served, not stored, so Grev Home's
+ * tile sync still sees an empty layout; the first save (on either side) makes it the member's own.
+ */
+const STARTER_TILES = [
+  { widget: 'recent-games', x: 4, y: 0, width: 4, height: 3 },
+  { widget: 'stats', x: 4, y: 3, width: 4, height: 3 },
+  { widget: 'achievements', x: 0, y: 6, width: 4, height: 3 },
+  { widget: 'most-played', x: 4, y: 6, width: 4, height: 3 }
+].map((tile, index) => tileFromInput({
+  ...tile,
+  tileId: `5747a7e0-0000-4000-8000-00000000000${index + 1}`,
+  tileType: 'text',
+  widgetConfig: {}
+})!);
+
+/**
  * The whole profile as `viewer` may see it: identity, tiles with resolved widgets, preferences,
  * presence and card options. null when the profile does not exist or a block hides it.
  */
@@ -447,6 +464,8 @@ export async function buildProfileDocument(env: UnifiedProfileEnv, ownerId: stri
     readPublicCardOptions(env.DB, ownerId)
   ]);
   const isSelf = relationship === 'self';
+  // Never arranged: no tiles saved and the card never placed (saving a layout always places it).
+  const starter = tiles.tiles.length === 0 && user.card_x === null;
   // The owner's card options decide what everyone else sees.
   const shows = (key: string) => isSelf || publicCard[key] !== false;
 
@@ -465,8 +484,9 @@ export async function buildProfileDocument(env: UnifiedProfileEnv, ownerId: stri
     presence: shows('showStatus') ? presencePayload(presenceRow) : null,
     publicCard,
     card: { displayName: user.display_name, ...identity },
-    tiles: tiles.tiles,
+    tiles: starter ? STARTER_TILES : tiles.tiles,
     tilesUpdatedAt: tiles.updatedAt,
+    starterLayout: starter,
     preferences: { cardX: user.card_x ?? 0, cardY: user.card_y ?? 0 },
     grid: { columns: GRID_COLUMNS, maxY: MAX_GRID_Y, maxTileWidth: MAX_TILE_WIDTH, maxTileHeight: MAX_TILE_HEIGHT, cardColumns: 4, cardRows: 6 },
     widgetKinds: PROFILE_WIDGETS
