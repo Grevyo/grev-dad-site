@@ -73,7 +73,7 @@ export async function handleGrevHomeSavesRequest(request: Request, env: GrevHome
   if (!['GET','HEAD','PUT'].includes(request.method)) return json({ ok:false, message:'Method not allowed.' }, 405);
 
   const context = await getDeviceContext(request, env);
-  if (!context) return json({ ok:false, message:'Grev Home link authentication required.' }, 401);
+  if (!context) return json({ ok:false, message:'Grevstation link authentication required.' }, 401);
 
   const bucket = env.GREV_HOME_SAVES;
   if (!bucket) return json({ ok:false, apiVersion:API_VERSION, message:'Cloud saves are not enabled on this Grev.dad server.' }, 503);

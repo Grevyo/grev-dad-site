@@ -1,5 +1,5 @@
-// grev.dad v2: the Grev Home companion site. Serves the sign-in pages, the single app page for
-// Home / Profile / Friends / Grev Home / Settings / Admin, the v2 API, and the few account APIs it
+// grev.dad v2: the Grevstation (formerly Grev Home) companion site. Serves the sign-in pages, the single app page for
+// Home / Profile / Friends / Grevstation / Settings / Admin, the v2 API, and the few account APIs it
 // keeps from the original site (sign-in, sign-up, sign-out, usernames, admin accounts).
 // Grev Home's own /api/grev-home/* routes are handled before this, in worker-grev-home.ts.
 import { handleAccountApi, type AccountEnv } from './account-api';
@@ -11,10 +11,12 @@ import { json } from './shared/http-security';
 interface AssetsBinding { fetch(request: Request): Promise<Response> }
 type Env = SiteEnv & { ASSETS: AssetsBinding };
 
-const GREV_HOME_INSTALLER_URL = 'https://github.com/Grevyo/Grev-Home/releases/latest/download/GrevHomeSetup.exe';
+// The gaming app was renamed Grev Home -> Grevstation; /download/grev-home stays as an alias for old links.
+const GREVSTATION_INSTALLER_URL = 'https://github.com/Grevyo/Grevstation/releases/latest/download/GrevstationSetup.exe';
+const INSTALLER_DOWNLOAD_PATHS = new Set(['/download/grevstation', '/download/grev-home']);
 
 const STATIC_PREFIXES = ['/app/', '/achievement-badges/'];
-const STATIC_FILES = new Set(['/lock-screen.js', '/lock-screen.css', '/grev-ambient.js', '/grev-home-logo.png', '/grev-dad-logo-full.png', '/favicon.svg']);
+const STATIC_FILES = new Set(['/lock-screen.js', '/lock-screen.css', '/grev-ambient.js', '/grevstation-logo.png', '/grev-home-logo.png', '/grev-dad-logo-full.png', '/favicon.svg']);
 
 /** App sections, each served by the one app page; the client router draws the right view. */
 const APP_ROUTES = [/^\/home$/, /^\/profile(\/[^/]+)?$/, /^\/friends(\/[0-9a-f-]{36})?$/i, /^\/grev-home$/, /^\/settings$/, /^\/admin$/];
@@ -52,7 +54,7 @@ export default {
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, message: 'Method not allowed.' }, 405);
 
-      if (path === '/download/grev-home') return redirect(GREV_HOME_INSTALLER_URL);
+      if (INSTALLER_DOWNLOAD_PATHS.has(path)) return redirect(GREVSTATION_INSTALLER_URL);
       if (STATIC_FILES.has(path) || STATIC_PREFIXES.some(prefix => path.startsWith(prefix))) return env.ASSETS.fetch(request);
 
       const user = await sessionUser(request, env as unknown as GrevHomeEnv);

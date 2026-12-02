@@ -30,7 +30,7 @@ export async function render(container, ctx) {
     const buttons = [];
     if (!u.isOwner || ctx.session.user.isOwner) buttons.push(h('button', { class: 'btn sm', type: 'button', text: u.isVerified ? 'Unverify' : 'Verify', onclick: () => act(`/api/admin/users/${u.id}/verification`, { verified: !u.isVerified }) }));
     if (!u.isOwner && !self) buttons.push(u.status === 'active'
-      ? h('button', { class: 'btn sm danger', type: 'button', text: 'Suspend', onclick: async () => { if (await confirmSheet(`Suspend ${u.displayName}?`, 'They will be signed out everywhere, including Grev Home, until reactivated.', 'Suspend')) act(`/api/admin/users/${u.id}/status`, { status: 'suspended' }); } })
+      ? h('button', { class: 'btn sm danger', type: 'button', text: 'Suspend', onclick: async () => { if (await confirmSheet(`Suspend ${u.displayName}?`, 'They will be signed out everywhere, including Grevstation, until reactivated.', 'Suspend')) act(`/api/admin/users/${u.id}/status`, { status: 'suspended' }); } })
       : h('button', { class: 'btn sm', type: 'button', text: 'Reactivate', onclick: () => act(`/api/admin/users/${u.id}/status`, { status: 'active' }) }));
     if (ctx.session.user.isOwner && !u.isOwner) buttons.push(h('button', { class: 'btn sm ghost', type: 'button', text: u.isAdmin ? 'Remove admin' : 'Make admin', onclick: async () => { if (u.isAdmin || await confirmSheet(`Make ${u.displayName} an admin?`, 'Admins can verify and suspend accounts.', 'Make admin', false)) act(`/api/admin/users/${u.id}/administrator`, { isAdmin: !u.isAdmin }); } }));
     return h('div', { class: 'list-item', style: { flexWrap: 'wrap' } }, avatar(u),

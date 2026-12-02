@@ -136,7 +136,7 @@ function starterTiles(linked: boolean): Record<string, unknown>[] {
   return linked
     ? [tile('friends-online', 0, 0, 3, 2, 'Friends online'), tile('recent-games', 3, 0, 5, 2, 'Recent games'),
        tile('stats', 0, 2, 3, 2, 'Your stats'), tile('cloud-saves', 3, 2, 3, 2, 'Cloud saves'), tile('consoles', 6, 2, 2, 2, 'Consoles')]
-    : [tile('grev-home', 0, 0, 5, 2, 'Get Grev Home'), tile('friends-online', 5, 0, 3, 2, 'Friends online'),
+    : [tile('grev-home', 0, 0, 5, 2, 'Get Grevstation'), tile('friends-online', 5, 0, 3, 2, 'Friends online'),
        tile('stats', 0, 2, 3, 2, 'Your stats'), tile('best-friends', 3, 2, 5, 2, 'Best friends')];
 }
 
@@ -215,7 +215,7 @@ async function resolveHomeWidgets(env: SiteEnv, user: User, tiles: ReturnType<ty
       case 'cloud-saves':
         out[tile.tileId] = { widget: tile.widget, available: Boolean(env.GREV_HOME_SAVES),
           items: (saves?.results ?? []).map(s => ({ appId: s.app_id, sizeBytes: s.size_bytes, updatedAt: Math.floor(s.updated_at_ms / 1000) })) }; break;
-      case 'grev-home': out[tile.tileId] = { widget: tile.widget, downloadUrl: '/download/grev-home' }; break;
+      case 'grev-home': out[tile.tileId] = { widget: tile.widget, downloadUrl: '/download/grevstation' }; break;
       case 'clock': out[tile.tileId] = { widget: tile.widget }; break;
     }
   }

@@ -21,7 +21,7 @@ const sections = () => [
   { id: 'home', label: 'Home', href: '/home', icon: 'home' },
   { id: 'profile', label: 'Profile', href: `/profile/${encodeURIComponent(state.session.user.username)}`, icon: 'profile' },
   { id: 'friends', label: 'Friends', href: '/friends', icon: 'friends', count: state.session.counts.friendRequests + state.session.counts.unreadMessages },
-  { id: 'grev-home', label: 'Grev Home', href: '/grev-home', icon: 'console' }
+  { id: 'grev-home', label: 'Grevstation', href: '/grev-home', icon: 'console' }
 ];
 
 function navLink(item, active) {
@@ -59,7 +59,7 @@ function notificationsMenu() {
   const items = [];
   if (counts.friendRequests) items.push(h('a', { href: '/friends?tab=requests', role: 'menuitem' }, icon('friends'), `${counts.friendRequests} friend request${counts.friendRequests === 1 ? '' : 's'}`));
   if (counts.unreadMessages) items.push(h('a', { href: '/friends?tab=messages', role: 'menuitem' }, icon('send'), `${counts.unreadMessages} unread message${counts.unreadMessages === 1 ? '' : 's'}`));
-  if (!grevHome.linked) items.push(h('a', { href: '/grev-home', role: 'menuitem' }, icon('console'), 'Link Grev Home to your account'));
+  if (!grevHome.linked) items.push(h('a', { href: '/grev-home', role: 'menuitem' }, icon('console'), 'Link Grevstation to your account'));
   if (!items.length) items.push(h('div', { class: 'who' }, "You're all caught up."));
   return h('div', { class: 'menu', role: 'menu', style: { right: 'calc(var(--gutter) + 56px)' } }, ...items);
 }

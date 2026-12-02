@@ -13,7 +13,7 @@ export async function render(container, ctx) {
   container.append(
     h('header', { class: 'page-head' },
       h('div', {}, h('p', { class: 'eyebrow', text: 'Home' }), h('h1', { text: `${greeting}, ${user.displayName}` })),
-      grevHome.linked ? null : h('a', { class: 'btn accent', href: '/grev-home' }, icon('console'), 'Link Grev Home')),
+      grevHome.linked ? null : h('a', { class: 'btn accent', href: '/grev-home' }, icon('console'), 'Link Grevstation')),
     host);
 
   const data = await api('/api/v2/home');

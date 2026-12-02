@@ -1,4 +1,4 @@
-// Profile: the owner's card plus their tiles. The same tiles show on the Grev Home profile screen.
+// Profile: the owner's card plus their tiles. The same tiles show on the Grevstation profile screen.
 import { api } from '../api.js';
 import { h, icon, avatar, ago, toast } from '../ui.js';
 import { createTileGrid } from '../tiles.js';
@@ -23,8 +23,8 @@ export async function render(container, ctx) {
     h('header', { class: 'page-head' }, h('div', {}, h('p', { class: 'eyebrow', text: profile.isSelf ? 'Your profile' : 'Profile' }),
       h('h1', { text: profile.displayName })),
       profile.isSelf ? h('p', { class: 'muted small', text: profile.starterLayout
-        ? 'A starter layout to begin with. Edit tiles to make it yours; it shows on your Grev Home profile too.'
-        : 'Your tiles also show on your Grev Home profile.' }) : null),
+        ? 'A starter layout to begin with. Edit tiles to make it yours; it shows on your Grevstation profile too.'
+        : 'Your tiles also show on your Grevstation profile.' }) : null),
     host);
 
   const grid = createTileGrid({
@@ -50,7 +50,7 @@ function presenceText(p) {
 
 function profileCard(profile, ctx) {
   const card = profile.card ?? {};
-  // Which stats show, the frame and the photo shape are the card options shared with Grev Home.
+  // Which stats show, the frame and the photo shape are the card options shared with Grevstation.
   const options = profile.publicCard ?? {};
   // Your own card shows exactly what others see. The server also leaves a hidden status out.
   const shows = (key) => options[key] !== false;

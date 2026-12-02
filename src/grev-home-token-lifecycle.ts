@@ -51,7 +51,7 @@ export async function handleGrevHomeTokenLifecycleRequest(
   if (request.method !== 'POST') return json({ ok:false, message:'Method not allowed.' }, 405);
 
   const context = await getDeviceContext(request, env);
-  if (!context) return json({ ok:false, message:'Grev Home link authentication required.' }, 401);
+  if (!context) return json({ ok:false, message:'Grevstation link authentication required.' }, 401);
 
   const current = now();
   const accessToken = randomSecret();
