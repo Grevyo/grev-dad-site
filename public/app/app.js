@@ -9,7 +9,8 @@ const ROUTES = [
   { pattern: /^\/friends(?:\/([0-9a-f-]{36}))?$/i, section: 'friends', load: () => import('./pages/friends.js') },
   { pattern: /^\/grev-home$/, section: 'grev-home', load: () => import('./pages/grevhome.js') },
   { pattern: /^\/settings$/, section: 'settings', load: () => import('./pages/settings.js') },
-  { pattern: /^\/admin$/, section: 'admin', load: () => import('./pages/admin.js') }
+  { pattern: /^\/admin$/, section: 'admin', load: () => import('./pages/admin.js') },
+  { pattern: /^\/projects(?:\/([a-z0-9-]+))?$/, section: 'projects', load: () => import('./pages/projects.js'), public: true }
 ];
 
 const state = { session: null, cleanup: null, renderToken: 0, bellTotal: 0 };
@@ -17,11 +18,14 @@ const top = document.getElementById('top');
 const bottom = document.getElementById('bottom-nav');
 const page = document.getElementById('page');
 
-const sections = () => [
+const PROJECTS_TAB = { id: 'projects', label: 'Projects', href: '/projects', icon: 'projects' };
+// Visitors who aren't signed in can only see the public pages (Projects).
+const sections = () => !state.session ? [PROJECTS_TAB] : [
   { id: 'home', label: 'Home', href: '/home', icon: 'home' },
   { id: 'profile', label: 'Profile', href: `/profile/${encodeURIComponent(state.session.user.username)}`, icon: 'profile' },
   { id: 'friends', label: 'Friends', href: '/friends', icon: 'friends', count: state.session.counts.friendRequests + state.session.counts.unreadMessages },
-  { id: 'grev-home', label: 'Grevstation', href: '/grev-home', icon: 'console' }
+  { id: 'grev-home', label: 'Grevstation', href: '/grev-home', icon: 'console' },
+  PROJECTS_TAB
 ];
 
 function navLink(item, active) {
@@ -64,7 +68,17 @@ function notificationsMenu() {
   return h('div', { class: 'menu', role: 'menu', style: { right: 'calc(var(--gutter) + 56px)' } }, ...items);
 }
 
+function renderGuestShell(active) {
+  const next = encodeURIComponent(location.pathname + location.search);
+  top.replaceChildren(
+    h('a', { class: 'top-brand', href: '/', 'aria-label': 'Grev.dad' }, h('img', { src: '/grev-dad-logo-full.png', alt: 'Grev.dad', width: 120, height: 40 })),
+    h('nav', { class: 'top-nav', 'aria-label': 'Sections' }, sections().map(item => navLink(item, active))),
+    h('div', { class: 'top-actions' }, h('a', { class: 'btn primary sm', href: `/login?next=${next}`, text: 'Sign in' })));
+  bottom.replaceChildren(...sections().map(item => navLink(item, active)));
+}
+
 function renderShell(active) {
+  if (!state.session) return renderGuestShell(active);
   const { user, counts } = state.session;
   const total = counts.friendRequests + counts.unreadMessages;
   const bell = h('button', { class: 'icon-btn', type: 'button', 'aria-label': total ? `Notifications, ${total} new` : 'Notifications', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('bell'));
@@ -93,6 +107,19 @@ export async function refreshSession() {
   return state.session;
 }
 
+/** On a public page a visitor may not be signed in: that's fine, they get the guest header. */
+async function loadSessionIfAny() {
+  const response = await fetch('/api/v2/session', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+  if (response?.status === 401) { state.session = null; return; }
+  return refreshSession();
+}
+
+
+/** A route this page can draw itself: guests only get the public ones, the rest go to the server (and its sign-in). */
+function routeAllowed(pathname) {
+  return ROUTES.some(r => r.pattern.test(pathname) && (state.session || r.public));
+}
+
 function currentRoute() {
   for (const route of ROUTES) {
     const match = location.pathname.match(route.pattern);
@@ -103,7 +130,7 @@ function currentRoute() {
 
 export function navigate(href, { replace = false } = {}) {
   const url = new URL(href, location.href);
-  if (url.origin !== location.origin || !ROUTES.some(r => r.pattern.test(url.pathname))) { location.assign(url.href); return; }
+  if (url.origin !== location.origin || !routeAllowed(url.pathname)) { location.assign(url.href); return; }
   if (url.pathname + url.search !== location.pathname + location.search) history[replace ? 'replaceState' : 'pushState']({}, '', url.pathname + url.search + url.hash);
   render();
 }
@@ -112,7 +139,8 @@ async function render() {
   const token = ++state.renderToken;
   closeMenus();
   const found = currentRoute();
-  if (!found) { location.assign('/home'); return; }
+  if (!found) { location.assign(state.session ? '/home' : '/'); return; }
+  if (!state.session && !found.route.public) { location.assign(location.pathname + location.search); return; }
   renderShell(found.route.section);
   if (typeof state.cleanup === 'function') { try { state.cleanup(); } catch {} }
   state.cleanup = null;
@@ -146,7 +174,7 @@ document.addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
   if (!link || link.target || link.hasAttribute('download')) return;
   const url = new URL(link.href, location.href);
-  if (url.origin !== location.origin || !ROUTES.some(r => r.pattern.test(url.pathname))) return;
+  if (url.origin !== location.origin || !routeAllowed(url.pathname)) return;
   event.preventDefault();
   navigate(url.href);
 });
@@ -155,9 +183,9 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 addEventListener('popstate', render);
 
 (async () => {
-  try { await refreshSession(); }
+  try { await (currentRoute()?.route.public ? loadSessionIfAny() : refreshSession()); }
   catch (error) { page.replaceChildren(h('div', { class: 'panel', text: error.message })); return; }
   render();
   // Keep the friend request and message counts current.
-  setInterval(() => { if (!document.hidden) refreshSession().catch(() => {}); }, 60000);
+  if (state.session) setInterval(() => { if (!document.hidden) refreshSession().catch(() => {}); }, 60000);
 })();
