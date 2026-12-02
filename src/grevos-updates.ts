@@ -5,7 +5,8 @@ import { json } from './shared/http-security';
 
 const REPO = 'Grevyo/Grev-Home';
 const PACKAGES = 'grevos-packages.tar.gz';
-const INSTALLER = 'GrevOS-installer-amd64.iso';
+// The Grevbian installer image. Releases before 0.2.7 called it GrevOS-installer-amd64.iso.
+const INSTALLERS = ['Grevbian-installer-amd64.iso', 'GrevOS-installer-amd64.iso'];
 const CACHE_SECONDS = 300;
 
 interface ReleaseAsset { name: string; size: number; browser_download_url: string }
@@ -34,7 +35,7 @@ export async function handleGrevosUpdates(request: Request): Promise<Response | 
   const sha256 = sumResponse.ok ? (await sumResponse.text()).trim().split(/\s+/)[0]?.toLowerCase() ?? '' : '';
   if (!/^[0-9a-f]{64}$/.test(sha256)) return json({ ok: false, message: 'Could not read the update checksum. Try again later.' }, 502);
 
-  const installer = asset(INSTALLER);
+  const installer = INSTALLERS.map(asset).find(Boolean);
   const result = json({
     ok: true,
     version: release.tag_name.replace(/^v/, ''),
@@ -47,4 +48,18 @@ export async function handleGrevosUpdates(request: Request): Promise<Response | 
   result.headers.set('Cache-Control', `public, max-age=${CACHE_SECONDS}`);
   result.headers.set('Access-Control-Allow-Origin', '*');
   return result;
+}
+
+/** Where the newest Grevbian installer image (suffix '') or its checksum ('.sha256') can be downloaded. */
+export async function installerDownloadUrl(suffix: '' | '.sha256' | string): Promise<string> {
+  const base = `https://github.com/${REPO}/releases/latest/download/`;
+  try {
+    const response = await cached(`https://api.github.com/repos/${REPO}/releases/latest`, 'application/vnd.github+json');
+    if (response.ok) {
+      const release = await response.json() as Release;
+      const name = INSTALLERS.find(n => release.assets.some(a => a.name === n + suffix));
+      if (name) return base + name + suffix;
+    }
+  } catch { /* fall back to the current name */ }
+  return base + INSTALLERS[0] + suffix;
 }
