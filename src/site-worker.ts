@@ -16,8 +16,11 @@ const GREVSTATION_INSTALLER_URL = 'https://github.com/Grevyo/Grevstation/release
 const INSTALLER_DOWNLOAD_PATHS = new Set(['/download/grevstation', '/download/grev-home']);
 // GrevOS: the smart-screen OS (Debian 13 with the new Grev Home app built in), from Grevyo/Grev-Home releases.
 const GREVOS_RELEASES = 'https://github.com/Grevyo/Grev-Home/releases/latest/download/';
+// /download/grevos opens the GrevOS project page (download button, install steps, GitHub);
+// the .iso and .sha256 links go straight to the files.
 const GREVOS_DOWNLOADS = new Map([
-  ['/download/grevos', `${GREVOS_RELEASES}GrevOS-installer-amd64.iso`],
+  ['/download/grevos', '/projects/grevos'],
+  ['/download/grevos.iso', `${GREVOS_RELEASES}GrevOS-installer-amd64.iso`],
   ['/download/grevos.sha256', `${GREVOS_RELEASES}GrevOS-installer-amd64.iso.sha256`],
 ]);
 
@@ -25,6 +28,8 @@ const STATIC_PREFIXES = ['/app/', '/achievement-badges/'];
 const STATIC_FILES = new Set(['/lock-screen.js', '/lock-screen.css', '/grev-ambient.js', '/grevstation-logo.png', '/grev-home-logo.png', '/grev-dad-logo-full.png', '/favicon.svg']);
 
 /** App sections, each served by the one app page; the client router draws the right view. */
+// Public app sections: anyone can open these, signed in or not.
+const PUBLIC_APP_ROUTES = [/^\/projects(\/[a-z0-9-]+)?$/];
 const APP_ROUTES = [/^\/home$/, /^\/profile(\/[^/]+)?$/, /^\/friends(\/[0-9a-f-]{36})?$/i, /^\/grev-home$/, /^\/settings$/, /^\/admin$/];
 
 function withPageHeaders(response: Response): Response {
@@ -64,6 +69,8 @@ export default {
       const grevosDownload = GREVOS_DOWNLOADS.get(path);
       if (grevosDownload) return redirect(grevosDownload);
       if (STATIC_FILES.has(path) || STATIC_PREFIXES.some(prefix => path.startsWith(prefix))) return env.ASSETS.fetch(request);
+
+      if (PUBLIC_APP_ROUTES.some(pattern => pattern.test(path))) return withPageHeaders(await asset(env, request, '/app/app.html'));
 
       const user = await sessionUser(request, env as unknown as GrevHomeEnv);
       if (path === '/' || path === '/login') return user ? redirect(safeNext(url) ?? '/home') : withPageHeaders(await asset(env, request, '/login.html'));
