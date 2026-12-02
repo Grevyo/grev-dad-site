@@ -25,7 +25,7 @@ const GREVOS_DOWNLOADS = new Map([
 ]);
 
 const STATIC_PREFIXES = ['/app/', '/achievement-badges/'];
-const STATIC_FILES = new Set(['/lock-screen.js', '/lock-screen.css', '/grev-ambient.js', '/grevstation-logo.png', '/grev-home-logo.png', '/grev-dad-logo-full.png', '/favicon.svg']);
+const STATIC_FILES = new Set(['/lock-screen.js', '/lock-screen.css', '/grev-ambient.js', '/grevstation-logo.png', '/grev-home-logo.png', '/grev-dad-logo-full.png', '/grev-dad-icon.png', '/favicon.png', '/apple-touch-icon.png', '/favicon.svg']);
 
 /** App sections, each served by the one app page; the client router draws the right view. */
 // Public app sections: anyone can open these, signed in or not.
