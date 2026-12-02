@@ -64,7 +64,7 @@ export const PROJECTS = [
     id: 'grev-dad',
     name: 'Grev.dad',
     tagline: 'Accounts, profiles, friends, messages and cloud saves for the Grev family of apps.',
-    logo: '/favicon.svg',
+    logo: '/grev-dad-icon.png',
     repo: 'Grevyo/grev-dad-site',
     noReleases: true, // the site deploys from main, it has no downloads
     platform: 'Web',
