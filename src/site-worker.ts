@@ -14,6 +14,12 @@ type Env = SiteEnv & { ASSETS: AssetsBinding };
 // The gaming app was renamed Grev Home -> Grevstation; /download/grev-home stays as an alias for old links.
 const GREVSTATION_INSTALLER_URL = 'https://github.com/Grevyo/Grevstation/releases/latest/download/GrevstationSetup.exe';
 const INSTALLER_DOWNLOAD_PATHS = new Set(['/download/grevstation', '/download/grev-home']);
+// GrevOS: the smart-screen OS (Debian 13 with the new Grev Home app built in), from Grevyo/Grev-Home releases.
+const GREVOS_RELEASES = 'https://github.com/Grevyo/Grev-Home/releases/latest/download/';
+const GREVOS_DOWNLOADS = new Map([
+  ['/download/grevos', `${GREVOS_RELEASES}GrevOS-installer-amd64.iso`],
+  ['/download/grevos.sha256', `${GREVOS_RELEASES}GrevOS-installer-amd64.iso.sha256`],
+]);
 
 const STATIC_PREFIXES = ['/app/', '/achievement-badges/'];
 const STATIC_FILES = new Set(['/lock-screen.js', '/lock-screen.css', '/grev-ambient.js', '/grevstation-logo.png', '/grev-home-logo.png', '/grev-dad-logo-full.png', '/favicon.svg']);
@@ -55,6 +61,8 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, message: 'Method not allowed.' }, 405);
 
       if (INSTALLER_DOWNLOAD_PATHS.has(path)) return redirect(GREVSTATION_INSTALLER_URL);
+      const grevosDownload = GREVOS_DOWNLOADS.get(path);
+      if (grevosDownload) return redirect(grevosDownload);
       if (STATIC_FILES.has(path) || STATIC_PREFIXES.some(prefix => path.startsWith(prefix))) return env.ASSETS.fetch(request);
 
       const user = await sessionUser(request, env as unknown as GrevHomeEnv);
