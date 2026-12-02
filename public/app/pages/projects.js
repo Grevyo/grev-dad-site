@@ -10,7 +10,7 @@ export const PROJECTS = [
     id: 'grevos',
     name: 'Grev Home / GrevOS',
     tagline: 'A family smart screen for the wall: calendar, chores, lists, meals, weather and timers.',
-    logo: '/app/projects/grev-home-icon.png',
+    logo: '/app/projects/grevos-icon.png',
     repo: 'Grevyo/Grev-Home',
     platform: 'Surface Pro 7 first (other x86-64 touchscreen PCs later)',
     status: 'Early preview',
