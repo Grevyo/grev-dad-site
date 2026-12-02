@@ -7,6 +7,7 @@ import { handleSiteApiRequest, type SiteEnv } from './site-api';
 import { handleWebSocialRequest, sessionUser, type GrevHomeEnv } from './grev-home';
 import { handleWebMessages } from './grev-home-messages';
 import { json } from './shared/http-security';
+import { handleGrevosUpdates } from './grevos-updates';
 
 interface AssetsBinding { fetch(request: Request): Promise<Response> }
 type Env = SiteEnv & { ASSETS: AssetsBinding };
@@ -56,7 +57,8 @@ export default {
     const path = url.pathname;
     try {
       if (path.startsWith('/api/')) {
-        const v2 = await handleWebSocialRequest(request, env as unknown as GrevHomeEnv)
+        const v2 = await handleGrevosUpdates(request)
+          ?? await handleWebSocialRequest(request, env as unknown as GrevHomeEnv)
           ?? await handleWebMessages(request, env as unknown as GrevHomeEnv)
           ?? await handleSiteApiRequest(request, env)
           ?? await handleAccountApi(request, env as unknown as AccountEnv);
