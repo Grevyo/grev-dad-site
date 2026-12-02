@@ -7,7 +7,7 @@ import { handleSiteApiRequest, type SiteEnv } from './site-api';
 import { handleWebSocialRequest, sessionUser, type GrevHomeEnv } from './grev-home';
 import { handleWebMessages } from './grev-home-messages';
 import { json } from './shared/http-security';
-import { handleGrevosUpdates } from './grevos-updates';
+import { handleGrevosUpdates, installerDownloadUrl } from './grevos-updates';
 import { handleGrevosDevices } from './grevos-devices';
 
 interface AssetsBinding { fetch(request: Request): Promise<Response> }
@@ -16,14 +16,13 @@ type Env = SiteEnv & { ASSETS: AssetsBinding };
 // The gaming app was renamed Grev Home -> Grevstation; /download/grev-home stays as an alias for old links.
 const GREVSTATION_INSTALLER_URL = 'https://github.com/Grevyo/Grevstation/releases/latest/download/GrevstationSetup.exe';
 const INSTALLER_DOWNLOAD_PATHS = new Set(['/download/grevstation', '/download/grev-home']);
-// GrevOS: the smart-screen OS (Debian 13 with the new Grev Home app built in), from Grevyo/Grev-Home releases.
-const GREVOS_RELEASES = 'https://github.com/Grevyo/Grev-Home/releases/latest/download/';
-// /download/grevos opens the GrevOS project page (download button, install steps, GitHub);
-// the .iso and .sha256 links go straight to the files.
-const GREVOS_DOWNLOADS = new Map([
-  ['/download/grevos', '/projects/grevos'],
-  ['/download/grevos.iso', `${GREVOS_RELEASES}GrevOS-installer-amd64.iso`],
-  ['/download/grevos.sha256', `${GREVOS_RELEASES}GrevOS-installer-amd64.iso.sha256`],
+// GrevOS: the family of smart-screen operating systems. Grevbian (Debian 13 with Grev Home built in) is the
+// first edition, from Grevyo/Grev-Home releases. /download/grevos and /download/grevbian open its project page;
+// the .iso and .sha256 links go straight to the files of the newest release.
+const GREVOS_PAGES = new Map([['/download/grevos', '/projects/grevos#grevbian'], ['/download/grevbian', '/projects/grevos#grevbian']]);
+const GREVBIAN_FILES = new Map([
+  ['/download/grevos.iso', ''], ['/download/grevbian.iso', ''],
+  ['/download/grevos.sha256', '.sha256'], ['/download/grevbian.sha256', '.sha256'],
 ]);
 
 const STATIC_PREFIXES = ['/app/', '/achievement-badges/'];
@@ -72,8 +71,10 @@ export default {
       if (INSTALLER_DOWNLOAD_PATHS.has(path)) return redirect(GREVSTATION_INSTALLER_URL);
       // A Grev Home screen shows grev.dad/link and a code; this opens the GrevOS page with it filled in.
       if (path === '/link') return redirect(`/grevos${url.search}`);
-      const grevosDownload = GREVOS_DOWNLOADS.get(path);
-      if (grevosDownload) return redirect(grevosDownload);
+      const grevosPage = GREVOS_PAGES.get(path);
+      if (grevosPage) return redirect(grevosPage);
+      const grevbianFile = GREVBIAN_FILES.get(path);
+      if (grevbianFile !== undefined) return redirect(await installerDownloadUrl(grevbianFile));
       if (STATIC_FILES.has(path) || STATIC_PREFIXES.some(prefix => path.startsWith(prefix))) return env.ASSETS.fetch(request);
 
       if (PUBLIC_APP_ROUTES.some(pattern => pattern.test(path))) return withPageHeaders(await asset(env, request, '/app/app.html'));

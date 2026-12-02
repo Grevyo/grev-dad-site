@@ -365,6 +365,10 @@ dialog.sheet[open]::backdrop{animation:fade .25s ease both}
 .proj-back a{color:var(--muted)}
 .proj-steps{display:grid;gap:10px;padding-left:1.3em}
 .proj-steps li::marker{color:var(--accent);font-weight:800}
+.proj-section-title{margin:24px 0 12px}
+.proj-version-head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.proj-edition-logo{height:88px;width:auto;max-width:100%}
+.proj-version-panel.planned{opacity:.75}
 .proj-code{margin:0;padding:14px;overflow-x:auto;background:#05070a;border:1px solid var(--line);font-size:.85rem;line-height:1.5}
 .view>.grid-2{margin-bottom:16px}
 @media (max-width:640px){
