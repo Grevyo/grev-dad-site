@@ -10,6 +10,7 @@ const ROUTES = [
   { pattern: /^\/grev-home$/, section: 'grev-home', load: () => import('./pages/grevhome.js') },
   { pattern: /^\/settings$/, section: 'settings', load: () => import('./pages/settings.js') },
   { pattern: /^\/admin$/, section: 'admin', load: () => import('./pages/admin.js') },
+  { pattern: /^\/grevos$/, section: 'grevos', load: () => import('./pages/grevos.js') },
   { pattern: /^\/projects(?:\/([a-z0-9-]+))?$/, section: 'projects', load: () => import('./pages/projects.js'), public: true }
 ];
 
@@ -25,6 +26,7 @@ const sections = () => !state.session ? [PROJECTS_TAB] : [
   { id: 'profile', label: 'Profile', href: `/profile/${encodeURIComponent(state.session.user.username)}`, icon: 'profile' },
   { id: 'friends', label: 'Friends', href: '/friends', icon: 'friends', count: state.session.counts.friendRequests + state.session.counts.unreadMessages },
   { id: 'grev-home', label: 'Grevstation', href: '/grev-home', icon: 'console' },
+  { id: 'grevos', label: 'GrevOS', href: '/grevos', icon: 'screen' },
   PROJECTS_TAB
 ];
 

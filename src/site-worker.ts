@@ -8,6 +8,7 @@ import { handleWebSocialRequest, sessionUser, type GrevHomeEnv } from './grev-ho
 import { handleWebMessages } from './grev-home-messages';
 import { json } from './shared/http-security';
 import { handleGrevosUpdates } from './grevos-updates';
+import { handleGrevosDevices } from './grevos-devices';
 
 interface AssetsBinding { fetch(request: Request): Promise<Response> }
 type Env = SiteEnv & { ASSETS: AssetsBinding };
@@ -31,7 +32,7 @@ const STATIC_FILES = new Set(['/lock-screen.js', '/lock-screen.css', '/grev-ambi
 /** App sections, each served by the one app page; the client router draws the right view. */
 // Public app sections: anyone can open these, signed in or not.
 const PUBLIC_APP_ROUTES = [/^\/projects(\/[a-z0-9-]+)?$/];
-const APP_ROUTES = [/^\/home$/, /^\/profile(\/[^/]+)?$/, /^\/friends(\/[0-9a-f-]{36})?$/i, /^\/grev-home$/, /^\/settings$/, /^\/admin$/];
+const APP_ROUTES = [/^\/home$/, /^\/profile(\/[^/]+)?$/, /^\/friends(\/[0-9a-f-]{36})?$/i, /^\/grev-home$/, /^\/grevos$/, /^\/settings$/, /^\/admin$/];
 
 function withPageHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -58,6 +59,7 @@ export default {
     try {
       if (path.startsWith('/api/')) {
         const v2 = await handleGrevosUpdates(request)
+          ?? await handleGrevosDevices(request, env as unknown as GrevHomeEnv)
           ?? await handleWebSocialRequest(request, env as unknown as GrevHomeEnv)
           ?? await handleWebMessages(request, env as unknown as GrevHomeEnv)
           ?? await handleSiteApiRequest(request, env)
@@ -68,6 +70,8 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, message: 'Method not allowed.' }, 405);
 
       if (INSTALLER_DOWNLOAD_PATHS.has(path)) return redirect(GREVSTATION_INSTALLER_URL);
+      // A Grev Home screen shows grev.dad/link and a code; this opens the GrevOS page with it filled in.
+      if (path === '/link') return redirect(`/grevos${url.search}`);
       const grevosDownload = GREVOS_DOWNLOADS.get(path);
       if (grevosDownload) return redirect(grevosDownload);
       if (STATIC_FILES.has(path) || STATIC_PREFIXES.some(prefix => path.startsWith(prefix))) return env.ASSETS.fetch(request);
