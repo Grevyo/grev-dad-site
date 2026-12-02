@@ -1,6 +1,6 @@
 // Grev.dad lock screen for signed-out visitors (on / and /login, which both show the log-in form).
 // Hold for 2 seconds to unlock: mouse or touch press, Space/Enter, or A on a controller (Gamepad API).
-// Grev Home's in-app browser presses A as a single click, so a click that no pointer or key held
+// Grevstation's in-app browser presses A as a single click, so a click that no pointer or key held
 // (event.detail === 0) runs the same 2-second unlock by itself.
 //
 // The whole screen reacts to the hold: a particle field drifts at rest, then streams into the
@@ -17,7 +17,7 @@
   const release = () => root.classList.remove('gd-lock-pending');
 
   // Coming back from the sign-up page you've already unlocked, and a link with somewhere to go
-  // (?next=, e.g. approving a Grev Home link or opening a friend's profile) skips the lock: the
+  // (?next=, e.g. approving a Grevstation link or opening a friend's profile) skips the lock: the
   // visitor came here to do something, so show the form straight away.
   let fromSignup = false;
   try { const ref = new URL(document.referrer); fromSignup = ref.origin === location.origin && ref.pathname === '/signup'; } catch {}
@@ -271,7 +271,7 @@
   document.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.key === 'Enter') { lastKeyUp = performance.now(); setHolder('key', false); } });
   window.addEventListener('blur', () => { setHolder('key', false); setHolder('pointer', false); });
 
-  // A click nothing is holding (Grev Home's controller browsing, assistive tech) runs the hold by itself.
+  // A click nothing is holding (Grevstation's controller browsing, assistive tech) runs the hold by itself.
   button.addEventListener('click', (e) => {
     if (e.detail !== 0 || holders.has('key') || holders.has('pointer') || performance.now() - lastKeyUp < 250) return;
     setHolder('auto', true);

@@ -311,7 +311,7 @@ async function linkStart(request: Request, env: GrevHomeEnv): Promise<Response> 
   const localDisplayName = cleanText(input.displayName, 50);
   const deviceName = cleanText(input.deviceName, 100);
   if (!GREV_ID_RE.test(grevId) || !localUsername || !localDisplayName) {
-    return json({ ok:false, message:'The local Grev Home identity is invalid.' }, 400);
+    return json({ ok:false, message:'The local Grevstation identity is invalid.' }, 400);
   }
 
   const id = crypto.randomUUID();
@@ -349,8 +349,8 @@ async function browserLinkRequest(request: Request, env: GrevHomeEnv): Promise<R
     SELECT id,grev_id,local_username,local_display_name,device_name,created_at,expires_at,approved_user_id,approved_at,denied_at
     FROM grev_home_link_requests WHERE user_code=?
   `).bind(code).first<LinkRequestRow>();
-  if (!row) return json({ ok:false, message:'That Grev Home link code was not found.' }, 404);
-  if (row.expires_at <= now()) return json({ ok:false, status:'expired', message:'That Grev Home link code has expired.' }, 410);
+  if (!row) return json({ ok:false, message:'That Grevstation link code was not found.' }, 404);
+  if (row.expires_at <= now()) return json({ ok:false, status:'expired', message:'That Grevstation link code has expired.' }, 410);
   return json({
     ok:true,
     request:{
@@ -382,9 +382,9 @@ async function browserLinkDecision(request: Request, env: GrevHomeEnv): Promise<
     SELECT id,grev_id,local_username,local_display_name,device_name,created_at,expires_at,approved_user_id,approved_at,denied_at
     FROM grev_home_link_requests WHERE user_code=?
   `).bind(code).first<LinkRequestRow>();
-  if (!row) return json({ ok:false, message:'That Grev Home link code was not found.' }, 404);
+  if (!row) return json({ ok:false, message:'That Grevstation link code was not found.' }, 404);
   const current = now();
-  if (row.expires_at <= current) return json({ ok:false, status:'expired', message:'That Grev Home link code has expired.' }, 410);
+  if (row.expires_at <= current) return json({ ok:false, status:'expired', message:'That Grevstation link code has expired.' }, 410);
   if (row.denied_at) return json({ ok:false, status:'denied', message:'That link request has already been denied.' }, 409);
   if (row.approved_user_id && row.approved_user_id !== user.id) return json({ ok:false, message:'That request has already been approved by another account.' }, 409);
 
@@ -506,7 +506,7 @@ async function linkStatus(request: Request, env: GrevHomeEnv): Promise<Response>
 
 async function deviceMe(request: Request, env: GrevHomeEnv): Promise<Response> {
   const context = await getDeviceContext(request, env);
-  if (!context) return json({ ok:false, message:'Grev Home link authentication failed.' }, 401);
+  if (!context) return json({ ok:false, message:'Grevstation link authentication failed.' }, 401);
   return json({ ok:true, apiVersion:API_VERSION, account:{
     ...accountPayload(context),
     friendCode:await ensureFriendCode(primaryDatabase(env), context.user.id),
@@ -563,7 +563,7 @@ async function friendCodeLookup(request: Request, env: GrevHomeEnv, context: Dev
 
 async function revokeCurrentToken(request: Request, env: GrevHomeEnv): Promise<Response> {
   const context = await getDeviceContext(request, env);
-  if (!context) return json({ ok:false, message:'Grev Home link authentication failed.' }, 401);
+  if (!context) return json({ ok:false, message:'Grevstation link authentication failed.' }, 401);
   await env.DB.prepare(`UPDATE grev_home_tokens SET revoked_at=? WHERE id=? OR link_request_id=(SELECT link_request_id FROM grev_home_tokens WHERE id=?)`)
     .bind(now(), context.tokenId,context.tokenId).run();
   return json({ ok:true });
@@ -571,7 +571,7 @@ async function revokeCurrentToken(request: Request, env: GrevHomeEnv): Promise<R
 
 async function revokeLink(request: Request, env: GrevHomeEnv): Promise<Response> {
   const context = await getDeviceContext(request, env);
-  if (!context) return json({ ok:false, message:'Grev Home link authentication failed.' }, 401);
+  if (!context) return json({ ok:false, message:'Grevstation link authentication failed.' }, 401);
   const current = now();
   await env.DB.batch([
     env.DB.prepare(`UPDATE grev_home_links SET revoked_at=?,updated_at=? WHERE id=?`).bind(current, current, context.linkId),
@@ -854,7 +854,7 @@ async function activity(request: Request, env: GrevHomeEnv, context: DeviceConte
   const appName = cleanText(input.appName, 120);
   const visibility = String(input.visibility ?? 'friends');
   if (!['app.started','app.stopped'].includes(eventType) || !SAFE_APP_ID_RE.test(appId) || !appName || !['friends','private'].includes(visibility)) {
-    return json({ ok:false, message:'The Grev Home activity event is invalid.' }, 400);
+    return json({ ok:false, message:'The Grevstation activity event is invalid.' }, 400);
   }
   const current = now();
   const id = crypto.randomUUID();
@@ -892,7 +892,7 @@ export async function handleGrevHomeRequest(request: Request, env: GrevHomeEnv):
   if (path === '/api/grev-home/link/approve' && request.method === 'POST') return browserLinkDecision(request, env);
 
   const context = await getDeviceContext(request, env);
-  if (!context) return json({ ok:false, message:'Grev Home link authentication required.' }, 401);
+  if (!context) return json({ ok:false, message:'Grevstation link authentication required.' }, 401);
 
   if (path === '/api/grev-home/me' && request.method === 'GET') return deviceMe(request, env);
   if (path === '/api/grev-home/token/revoke' && request.method === 'POST') return revokeCurrentToken(request, env);
@@ -917,7 +917,7 @@ async function dispatchSocialRoute(request: Request, env: GrevHomeEnv, context: 
   const friendRemove = path.match(/^\/api\/grev-home\/friends\/([0-9a-f-]{36})$/i);
   if (friendRemove && request.method === 'DELETE') return removeFriend(env, context, friendRemove[1]!);
 
-  return json({ ok:false, message:'Unknown Grev Home API route.' }, 404);
+  return json({ ok:false, message:'Unknown Grevstation API route.' }, 404);
 }
 
 /**

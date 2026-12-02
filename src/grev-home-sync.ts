@@ -229,7 +229,7 @@ async function syncProfile(request: Request, env: GrevHomeSyncEnv, context: Devi
   const profileCreatedAt = input.profileCreatedAt === undefined ? null : safeInteger(input.profileCreatedAt,1,now()+300);
   if (statisticsRevision === null || (statisticsRevision >= 2 && apps === undefined) || apps === null || (input.profileCreatedAt !== undefined && profileCreatedAt === null)) return json({ok:false,message:'Invalid account statistics.'},400);
   const rawSessions = Array.isArray(input.sessions) ? input.sessions : [];
-  if (!progression) return json({ ok:false, message:'The Grev Home progression snapshot is invalid.' }, 400);
+  if (!progression) return json({ ok:false, message:'The Grevstation progression snapshot is invalid.' }, 400);
   if (apps && (apps.reduce((n,a)=>n+a.totalSeconds,0)!==progression.totalTrackedSeconds ||
     apps.reduce((n,a)=>n+a.sessionCount,0)!==progression.completedSessions || apps.length!==progression.uniqueApps))
     return json({ok:false,message:'App statistics do not match the local totals.'},400);
@@ -238,7 +238,7 @@ async function syncProfile(request: Request, env: GrevHomeSyncEnv, context: Devi
   const sessions: SessionInput[] = [];
   for (const raw of rawSessions) {
     const parsed = parseSession(raw);
-    if (!parsed) return json({ ok:false, message:'One or more Grev Home history records are invalid.' }, 400);
+    if (!parsed) return json({ ok:false, message:'One or more Grevstation history records are invalid.' }, 400);
     sessions.push(parsed);
   }
 
@@ -413,7 +413,7 @@ export async function handleGrevHomeSyncRequest(request: Request, env: GrevHomeS
   if (path !== '/api/grev-home/sync' && path !== '/api/grev-home/history' &&
       path !== '/api/grev-home/account-data' && !profileTilePaths) return null;
   const context = await getDeviceContext(request, env);
-  if (!context) return json({ ok:false, message:'Grev Home link authentication required.' }, 401);
+  if (!context) return json({ ok:false, message:'Grevstation link authentication required.' }, 401);
   if (path === '/api/grev-home/account-data' && request.method === 'GET') return accountData(env,context);
 
   if (path === '/api/grev-home/sync' && request.method === 'POST') return syncProfile(request, env, context);

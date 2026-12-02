@@ -685,7 +685,7 @@ export async function handleGrevHomeProfileRequest(request: Request, env: Unifie
   const path = new URL(request.url).pathname;
   if (path !== '/api/grev-home/profile' && !path.startsWith('/api/grev-home/profile/') && !path.startsWith('/api/grev-home/profiles/')) return null;
   const context = await getDeviceContext(request, env);
-  if (!context) return json({ ok: false, message: 'Grev Home link authentication required.' }, 401);
+  if (!context) return json({ ok: false, message: 'Grevstation link authentication required.' }, 401);
   const viewer: Viewer = { id: context.user.id, isVerified: context.user.isVerified, isAdmin: context.user.isAdmin };
 
   if (path === '/api/grev-home/profile' && request.method === 'GET') {
@@ -710,7 +710,7 @@ export async function handleGrevHomeProfileRequest(request: Request, env: Unifie
     const response = await handleProfileExtras(request, env, viewer.id, extras[1]!);
     if (response) return response;
   }
-  return json({ ok: false, message: 'Unknown Grev Home profile route.' }, 404);
+  return json({ ok: false, message: 'Unknown Grevstation profile route.' }, 404);
 }
 
 /** Widget data for tiles the owner is looking at themselves (the v2 Home page). */

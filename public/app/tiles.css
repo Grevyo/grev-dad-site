@@ -127,7 +127,7 @@ dialog.sheet.wide{width:min(760px,calc(100% - 32px))}
 .tg-themes button{width:46px;height:46px;border:2px solid;cursor:pointer;font-weight:800;transition:transform .2s var(--spring,ease),box-shadow .2s}
 .tg-themes button:hover{transform:translateY(-3px) scale(1.06);box-shadow:4px 4px 0 #000}
 
-/* Profile card options shared with Grev Home: photo shape and frame. */
+/* Profile card options shared with Grevstation: photo shape and frame. */
 .pcard .avatar.shape-circle{border-radius:50%}
 .pcard .avatar.shape-rounded{border-radius:18px}
 .pcard .avatar.shape-square{border-radius:0}

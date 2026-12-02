@@ -1,5 +1,5 @@
 // Friends: your friends, friend requests, adding people by friend code or name, and direct messages.
-// Uses the same friend and message code as Grev Home, so both always agree.
+// Uses the same friend and message code as Grevstation, so both always agree.
 import { api, uuid } from '../api.js';
 import { h, icon, avatar, ago, toast, confirmSheet } from '../ui.js';
 
@@ -46,7 +46,7 @@ async function friendsTab(body, ctx) {
       const p = presenceLine(f.presence);
       const remove = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Remove ${f.displayName}`, title: 'Remove friend' }, icon('trash'));
       remove.addEventListener('click', async () => {
-        if (!await confirmSheet(`Remove ${f.displayName}?`, 'You will stop being friends on grev.dad and in Grev Home. You can add them again later.', 'Remove friend')) return;
+        if (!await confirmSheet(`Remove ${f.displayName}?`, 'You will stop being friends on grev.dad and in Grevstation. You can add them again later.', 'Remove friend')) return;
         try { await api(`/api/v2/friends/${f.userId}`, { method: 'DELETE' }); toast('Friend removed'); friendsTab(body, ctx); } catch (e) { toast(e.message); }
       });
       return h('div', { class: 'list-item' }, avatar(person(f)),
@@ -119,7 +119,7 @@ async function addTab(body, ctx) {
     }, 250);
   });
   body.replaceChildren(h('div', { class: 'grid-2' },
-    h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Add by friend code' }), h('p', { class: 'muted small', text: 'Friend codes are shown in Grev Home and at the top of this page.' })), codeForm),
+    h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Add by friend code' }), h('p', { class: 'muted small', text: 'Friend codes are shown in Grevstation and at the top of this page.' })), codeForm),
     h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Search members' }), h('p', { class: 'muted small', text: 'Find people by display name or username.' })), h('label', { class: 'field' }, 'Search', q), results)));
   codeInput.focus();
 }

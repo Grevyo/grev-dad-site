@@ -54,14 +54,14 @@ export default {
         if (friendProfilesResponse) return friendProfilesResponse;
 
         const response = await handleGrevHomeRequest(request, env);
-        return response ?? json({ ok:false, message:'Unknown Grev Home API route.' }, 404);
+        return response ?? json({ ok:false, message:'Unknown Grevstation API route.' }, 404);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'UNKNOWN';
         if (message === 'JSON_REQUIRED' || message === 'INVALID_BODY' || error instanceof SyntaxError) {
           return json({ ok:false, message:'A valid JSON request body is required.' }, 400);
         }
         console.error('Grev Home API request failed', error);
-        return json({ ok:false, message:'The Grev Home request could not be completed.' }, 500);
+        return json({ ok:false, message:'The Grevstation request could not be completed.' }, 500);
       }
     }
 

@@ -1,15 +1,15 @@
-// Grev Home: a dashboard for the connection between this account and Grev Home — link status,
+// Grevstation: a dashboard for the connection between this account and Grevstation — link status,
 // linked PCs, play activity, what's synced, cloud saves, and approving a new console.
 import { api } from '../api.js';
 import { h, icon, ago, duration, bytes, toast, confirmSheet, avatar } from '../ui.js';
 import { settle } from '../motion.js';
 
 export async function render(container, ctx) {
-  document.title = 'Grev Home · Grev.dad';
+  document.title = 'Grevstation · Grev.dad';
   const code = (ctx.query.get('code') || '').trim().toUpperCase();
   container.append(
-    h('header', { class: 'page-head' }, h('div', {}, h('p', { class: 'eyebrow', text: 'Grev Home' }), h('h1', { text: 'Your Grev Home connection' })),
-      h('a', { class: 'btn accent', href: '/download/grev-home' }, icon('download'), 'Download for Windows')),
+    h('header', { class: 'page-head' }, h('div', {}, h('p', { class: 'eyebrow', text: 'Grevstation' }), h('h1', { text: 'Your Grevstation connection' })),
+      h('a', { class: 'btn accent', href: '/download/grevstation' }, icon('download'), 'Download for Windows')),
     h('div', { class: 'loading', 'aria-label': 'Loading' }));
   const body = h('div', { class: 'stack gh' });
   let drawn = false;
@@ -45,10 +45,10 @@ function layout(data, ctx, code, redraw) {
 // --- connection hero -----------------------------------------------------------------------------
 
 function connectionState(data) {
-  if (!data.linked) return { key: 'off', label: 'Not linked', detail: 'Link Grev Home to connect this account.' };
+  if (!data.linked) return { key: 'off', label: 'Not linked', detail: 'Link Grevstation to connect this account.' };
   const live = data.presence.online || data.devices.some(d => d.online);
-  if (live) return { key: 'live', label: 'Connected', detail: data.presence.playing ? `Playing ${data.presence.playing}` : 'Grev Home is online now' };
-  return { key: 'idle', label: 'Linked', detail: `Grev Home last seen ${ago(data.link.lastSeenAt ?? data.devices[0]?.lastUsedAt)}` };
+  if (live) return { key: 'live', label: 'Connected', detail: data.presence.playing ? `Playing ${data.presence.playing}` : 'Grevstation is online now' };
+  return { key: 'idle', label: 'Linked', detail: `Grevstation last seen ${ago(data.link.lastSeenAt ?? data.devices[0]?.lastUsedAt)}` };
 }
 
 function hero(data, ctx) {
@@ -57,8 +57,8 @@ function hero(data, ctx) {
   const pcName = data.devices.find(d => d.online)?.deviceName || data.devices[0]?.deviceName || 'Your PC';
   return h('section', { class: `gh-hero state-${state.key}`, 'aria-label': 'Connection status' },
     h('div', { class: 'gh-node' },
-      h('div', { class: 'gh-node-icon' }, h('img', { src: '/grev-home-logo.png', alt: '' })),
-      h('strong', { text: 'Grev Home' }),
+      h('div', { class: 'gh-node-icon' }, h('img', { src: '/grevstation-logo.png', alt: '' })),
+      h('strong', { text: 'Grevstation' }),
       h('span', { text: data.linked ? `${data.link.localDisplayName} · ${pcName}` : 'Not linked yet' })),
     h('div', { class: 'gh-link', 'aria-hidden': 'true' },
       h('div', { class: 'gh-line' }, h('i'), h('i'), h('i'), h('i')),
@@ -84,7 +84,7 @@ function statCards(data) {
     h('strong', { 'data-count': value, 'data-format': format, text: '0' }),
     sub ? h('span', { class: 'muted small', text: sub }) : null);
   return h('div', { class: 'stats-row' },
-    card('Play time', data.stats.totalSeconds, 'duration', 'tracked by Grev Home', 'console'),
+    card('Play time', data.stats.totalSeconds, 'duration', 'tracked by Grevstation', 'console'),
     card('Sessions', data.stats.sessions, 'number', 'games launched', 'home'),
     card('Games', data.stats.games, 'number', 'different games played', 'profile'),
     card('Friends online', data.friends.online, 'number', `of ${data.friends.total} friend${data.friends.total === 1 ? '' : 's'}`, 'friends'),
@@ -125,27 +125,27 @@ function syncPanel(data) {
     h('span', { class: `badge ${ok ? 'ok' : ''}`, text: ok ? 'Synced' : 'Waiting' }));
   const { sync, saves, friends } = data;
   return h('section', { class: 'panel' },
-    h('div', { class: 'panel-head' }, h('div', {}, h('h2', { text: 'What syncs' }), h('p', { text: 'Kept the same on grev.dad and in Grev Home.' }))),
+    h('div', { class: 'panel-head' }, h('div', {}, h('h2', { text: 'What syncs' }), h('p', { text: 'Kept the same on grev.dad and in Grevstation.' }))),
     h('div', { class: 'list' },
       row('profile', 'Profile and tiles', sync.tilesUpdatedAt || sync.profileUpdatedAt ? `${sync.profileTiles} tile${sync.profileTiles === 1 ? '' : 's'} · updated ${ago(Math.max(sync.tilesUpdatedAt ?? 0, sync.profileUpdatedAt ?? 0))}` : 'Not changed yet', Boolean(sync.tilesUpdatedAt || sync.profileUpdatedAt)),
       row('console', 'Play time and progress', sync.progressUpdatedAt ? `Last synced ${ago(sync.progressUpdatedAt)}` : 'Syncs after your first game', Boolean(sync.progressUpdatedAt)),
-      row('cloud', 'Cloud saves', !saves.available ? 'Storage is still being set up on grev.dad' : saves.count ? `${saves.count} game${saves.count === 1 ? '' : 's'} · ${bytes(saves.totalBytes)} · latest ${ago(saves.latestAt)}` : 'Turn on cloud saves for a game in Grev Home', saves.available && saves.count > 0),
+      row('cloud', 'Cloud saves', !saves.available ? 'Storage is still being set up on grev.dad' : saves.count ? `${saves.count} game${saves.count === 1 ? '' : 's'} · ${bytes(saves.totalBytes)} · latest ${ago(saves.latestAt)}` : 'Turn on cloud saves for a game in Grevstation', saves.available && saves.count > 0),
       row('friends', 'Friends and messages', `Live · ${friends.online} of ${friends.total} online`, true)));
 }
 
 function topGames(games) {
   const max = Math.max(...games.map(g => g.totalSeconds), 1);
   return h('section', { class: 'panel' },
-    h('div', { class: 'panel-head' }, h('div', {}, h('h2', { text: 'Most played' }), h('p', { text: 'All time, from Grev Home.' }))),
+    h('div', { class: 'panel-head' }, h('div', {}, h('h2', { text: 'Most played' }), h('p', { text: 'All time, from Grevstation.' }))),
     games.length ? h('ol', { class: 'gh-top' }, games.map((g, i) => h('li', {},
       h('div', { class: 'gh-top-row' }, h('span', { class: 'gh-rank', text: String(i + 1) }), h('strong', { text: g.title }), h('span', { class: 'muted small', text: duration(g.totalSeconds) })),
       h('div', { class: 'gh-meter' }, h('i', { style: { width: `${(g.totalSeconds / max) * 100}%`, animationDelay: `${i * 80}ms` } })))))
-      : h('p', { class: 'muted', text: 'Play something in Grev Home and it will show up here.' }));
+      : h('p', { class: 'muted', text: 'Play something in Grevstation and it will show up here.' }));
 }
 
 function recentSessions(sessions) {
   return h('section', { class: 'panel' },
-    h('div', { class: 'panel-head' }, h('div', {}, h('h2', { text: 'Recent sessions' }), h('p', { text: 'Your latest games on Grev Home.' }))),
+    h('div', { class: 'panel-head' }, h('div', {}, h('h2', { text: 'Recent sessions' }), h('p', { text: 'Your latest games on Grevstation.' }))),
     sessions.length ? h('ol', { class: 'gh-timeline' }, sessions.map(s => h('li', {},
       h('strong', { text: s.title }),
       h('span', { class: 'muted small', text: `${ago(s.endedAt)} · ${duration(s.durationSeconds)}` }),
@@ -156,10 +156,10 @@ function recentSessions(sessions) {
 // --- linked PCs ----------------------------------------------------------------------------------
 
 function devicesPanel(data, ctx, redraw) {
-  const unlink = h('button', { class: 'btn sm danger', type: 'button', text: 'Unlink Grev Home' });
+  const unlink = h('button', { class: 'btn sm danger', type: 'button', text: 'Unlink Grevstation' });
   unlink.addEventListener('click', async () => {
-    if (!await confirmSheet('Unlink Grev Home?', 'Every PC will be signed out of this account. Your profile, friends and saves stay on grev.dad.', 'Unlink')) return;
-    try { await api('/api/grev-home/browser/link', { method: 'DELETE' }); toast('Grev Home unlinked'); await ctx.refreshSession(); redraw(); } catch (e) { toast(e.message); }
+    if (!await confirmSheet('Unlink Grevstation?', 'Every PC will be signed out of this account. Your profile, friends and saves stay on grev.dad.', 'Unlink')) return;
+    try { await api('/api/grev-home/browser/link', { method: 'DELETE' }); toast('Grevstation unlinked'); await ctx.refreshSession(); redraw(); } catch (e) { toast(e.message); }
   });
   return h('section', { class: 'panel' },
     h('div', { class: 'panel-head' }, h('div', {}, h('h2', { text: 'Linked PCs' }), h('p', { text: `Local profile ${data.link.localDisplayName} (@${data.link.localUsername})` })), unlink),
@@ -183,9 +183,9 @@ function devicesPanel(data, ctx, redraw) {
 function approvalPanel(initialCode, ctx, onLinked, linked) {
   const input = h('input', { name: 'code', placeholder: 'XXXX-XXXX', maxlength: 16, autocomplete: 'off', spellcheck: 'false', value: initialCode, class: 'gh-code-input' });
   const result = h('div', { class: 'stack' });
-  const form = h('form', { class: 'row', style: { alignItems: 'end' } }, h('label', { class: 'field', style: { flex: '1', minWidth: '200px' } }, 'Link code from Grev Home', input), h('button', { class: 'btn primary', type: 'submit', text: 'Check code' }));
+  const form = h('form', { class: 'row', style: { alignItems: 'end' } }, h('label', { class: 'field', style: { flex: '1', minWidth: '200px' } }, 'Link code from Grevstation', input), h('button', { class: 'btn primary', type: 'submit', text: 'Check code' }));
   const panel = h('section', { class: `panel${initialCode || !linked ? ' raised gh-approve' : ''} stack` },
-    h('div', {}, h('h2', { text: linked ? 'Link another PC' : 'Link a console' }), h('p', { class: 'muted small', text: 'When you link grev.dad in Grev Home it shows a code. Enter that code here to approve it.' })),
+    h('div', {}, h('h2', { text: linked ? 'Link another PC' : 'Link a console' }), h('p', { class: 'muted small', text: 'When you link grev.dad in Grevstation it shows a code. Enter that code here to approve it.' })),
     form, result);
   const check = async () => {
     const value = input.value.trim().toUpperCase();
@@ -200,12 +200,12 @@ function approvalPanel(initialCode, ctx, onLinked, linked) {
       const decide = async (decision) => {
         try {
           await api('/api/grev-home/link/approve', { method: 'POST', body: { userCode: value, decision } });
-          result.replaceChildren(h('p', { class: `msg ${decision === 'approve' ? 'ok' : ''}`, text: decision === 'approve' ? 'Linked. Grev Home will finish signing in within a few seconds.' : 'Request denied. Grev Home will not be linked.' }));
-          if (decision === 'approve') { toast('Grev Home linked'); history.replaceState({}, '', '/grev-home'); await ctx.refreshSession(); setTimeout(onLinked, 1200); }
+          result.replaceChildren(h('p', { class: `msg ${decision === 'approve' ? 'ok' : ''}`, text: decision === 'approve' ? 'Linked. Grevstation will finish signing in within a few seconds.' : 'Request denied. Grevstation will not be linked.' }));
+          if (decision === 'approve') { toast('Grevstation linked'); history.replaceState({}, '', '/grev-home'); await ctx.refreshSession(); setTimeout(onLinked, 1200); }
         } catch (error) { toast(error.message); }
       };
       result.append(h('div', { class: 'gh-request' },
-        h('img', { src: '/grev-home-logo.png', alt: '', width: 48, height: 48 }),
+        h('img', { src: '/grevstation-logo.png', alt: '', width: 35, height: 48 }),
         h('div', { class: 'grow' }, h('strong', { text: `${request.localDisplayName} on ${request.deviceName || 'a Windows PC'}` }),
           h('span', { class: 'muted small', text: `Local profile @${request.localUsername} · requested ${ago(request.createdAt)} · expires in ${Math.max(1, Math.round((request.expiresAt - Date.now() / 1000) / 60))} min` })),
         h('button', { class: 'btn ghost', type: 'button', text: 'Deny', onclick: () => decide('deny') }),
@@ -221,10 +221,10 @@ function approvalPanel(initialCode, ctx, onLinked, linked) {
 function setupGuide() {
   const step = (n, title, text) => h('li', {}, h('span', { class: 'gh-step-n', text: String(n) }), h('strong', { text: title }), h('span', { class: 'muted', text }));
   return h('section', { class: 'panel stack' },
-    h('div', {}, h('h2', { text: 'Setting up Grev Home' }), h('p', { class: 'muted small', text: 'A controller-first console for your Windows PC.' })),
+    h('div', {}, h('h2', { text: 'Setting up Grevstation' }), h('p', { class: 'muted small', text: 'A controller-first console for your Windows PC.' })),
     h('ol', { class: 'steps' },
-      step(1, 'Install', 'Download GrevHomeSetup.exe above and run it. Grev Home updates itself after that.'),
+      step(1, 'Install', 'Download GrevstationSetup.exe above and run it. Grevstation updates itself after that.'),
       step(2, 'Create a local profile', 'Pick a name and picture with your controller on first launch.'),
-      step(3, 'Link this account', 'Choose to link grev.dad in Grev Home, then approve its code on this page.'),
+      step(3, 'Link this account', 'Choose to link grev.dad in Grevstation, then approve its code on this page.'),
       step(4, 'Add games and emulators', 'Use the Grev Store to install emulators, then add your games.')));
 }

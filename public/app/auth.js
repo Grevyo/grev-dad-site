@@ -8,15 +8,15 @@
   const next = () => safeNext ?? '/home';
 
   // Switching between log in and sign up keeps where you were heading, so someone approving a
-  // Grev Home link who needs an account still lands on the approval afterwards.
+  // Grevstation link who needs an account still lands on the approval afterwards.
   if (safeNext) {
     document.querySelectorAll('a[href="/signup"], a[href="/login"]').forEach(link => {
       link.href = `${link.getAttribute('href')}?next=${encodeURIComponent(safeNext)}`;
     });
   }
 
-  // Arriving from Grev Home with a link code: say why you're here, and drop the download card
-  // (you already have Grev Home).
+  // Arriving from Grevstation with a link code: say why you're here, and drop the download card
+  // (you already have Grevstation).
   const linkCode = (() => {
     if (!safeNext) return null;
     try {
@@ -31,7 +31,7 @@
     const note = document.createElement('div');
     note.className = 'link-context';
     note.innerHTML = '<strong></strong><span></span>';
-    note.querySelector('strong').textContent = linkCode ? `Linking Grev Home · code ${linkCode}` : 'Linking Grev Home';
+    note.querySelector('strong').textContent = linkCode ? `Linking Grevstation · code ${linkCode}` : 'Linking Grevstation';
     note.querySelector('span').textContent = isSignup
       ? 'Create your grev.dad account and you will go straight to approving your console.'
       : 'Log in, or create a grev.dad account, and you will go straight to approving your console.';

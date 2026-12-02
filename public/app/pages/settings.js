@@ -1,4 +1,4 @@
-// Settings: profile details (shared with Grev Home), username, RetroAchievements and your friend code.
+// Settings: profile details (shared with Grevstation), username, RetroAchievements and your friend code.
 import { api } from '../api.js';
 import { h, avatar, toast, confirmSheet } from '../ui.js';
 
@@ -12,8 +12,8 @@ export async function render(container, ctx) {
       h('div', { class: 'stack' }, accountPanel(ctx), lookPanel(), retroPanel(ra.retroAchievements), friendCodePanel(ctx))));
 }
 
-// The same fields, names and limits as Grev Home's Edit Profile. When an account is linked these
-// are one shared profile: a change here reaches Grev Home on its next sync, and the other way round.
+// The same fields, names and limits as Grevstation's Edit Profile. When an account is linked these
+// are one shared profile: a change here reaches Grevstation on its next sync, and the other way round.
 function identityPanel(profile, ctx) {
   const card = profile.card ?? {};
   const field = (label, control, help) => h('label', { class: 'field' }, label, control, help ? h('small', { text: help }) : null);
@@ -49,18 +49,18 @@ function identityPanel(profile, ctx) {
     for (const key of changed) body[key] = media[key];
     try {
       await api('/api/v2/profile/identity', { method: 'PUT', body }); changed.clear();
-      msg.className = 'msg ok'; msg.textContent = ctx.session.grevHome.linked ? 'Saved. Grev Home updates when you next open your profile there.' : 'Saved.';
+      msg.className = 'msg ok'; msg.textContent = ctx.session.grevHome.linked ? 'Saved. Grevstation updates when you next open your profile there.' : 'Saved.';
       await ctx.refreshSession();
     } catch (error) { msg.className = 'msg bad'; msg.textContent = error.message; }
   });
   return h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Profile' }),
-    h('p', { class: 'muted small', text: 'What people see on your profile. When Grev Home is linked these are the same there: change them here or in Grev Home.' })), form);
+    h('p', { class: 'muted small', text: 'What people see on your profile. When Grevstation is linked these are the same there: change them here or in Grevstation.' })), form);
 }
 
-// The profile card's options, exactly as Grev Home's Edit Profile offers them.
+// The profile card's options, exactly as Grevstation's Edit Profile offers them.
 const CARD_KEYS = ['theme', 'frame', 'avatarShape', 'showUsername', 'showLevel', 'showXp', 'showPlaytime', 'showSessions', 'showStatus', 'statusMessage'];
 function cardPanel(ctx) {
-  const host = h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Profile card' }), h('p', { class: 'muted small', text: 'How your card looks to others, here and in Grev Home.' })),
+  const host = h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Profile card' }), h('p', { class: 'muted small', text: 'How your card looks to others, here and in Grevstation.' })),
     h('div', { class: 'loading', style: { minHeight: '160px' } }));
   api('/api/v2/public-card').then(({ card }) => {
     const state = Object.fromEntries(CARD_KEYS.map(k => [k, card[k]]));
@@ -128,7 +128,7 @@ function accountPanel(ctx) {
     catch (error) { msg.className = 'msg bad'; msg.textContent = error.message; }
   });
   return h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Account' }),
-    h('p', { class: 'muted small' }, `Your grev.dad username. Grev Home's local usernames are separate and never change. Signed in as ${user.displayName}`, user.isVerified ? ' · verified' : '', user.isOwner ? ' · owner' : user.isAdmin ? ' · admin' : '')), form);
+    h('p', { class: 'muted small' }, `Your grev.dad username. Grevstation's local usernames are separate and never change. Signed in as ${user.displayName}`, user.isVerified ? ' · verified' : '', user.isOwner ? ' · owner' : user.isAdmin ? ' · admin' : '')), form);
 }
 
 function retroPanel(initial) {
@@ -160,7 +160,7 @@ function retroPanel(initial) {
 function friendCodePanel(ctx) {
   const code = ctx.session.friendCode;
   const copy = h('button', { class: 'btn sm', type: 'button', text: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(code); toast('Friend code copied'); } catch { toast(code); } } });
-  return h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Friend code' }), h('p', { class: 'muted small', text: 'Share this so people can add you from grev.dad or Grev Home.' })),
+  return h('section', { class: 'panel stack' }, h('div', {}, h('h2', { text: 'Friend code' }), h('p', { class: 'muted small', text: 'Share this so people can add you from grev.dad or Grevstation.' })),
     h('div', { class: 'row' }, h('span', { class: 'code', text: code || '—' }), code ? copy : null));
 }
 

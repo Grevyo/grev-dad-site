@@ -50,14 +50,14 @@ export async function handleGrevHomeLinkMetadataRequest(
   if (request.method !== 'PUT') return json({ ok:false, message:'Method not allowed.' }, 405);
 
   const context = await deviceContext(request, env);
-  if (!context) return json({ ok:false, message:'Grev Home link authentication required.' }, 401);
+  if (!context) return json({ ok:false, message:'Grevstation link authentication required.' }, 401);
 
   const input = await readBody(request);
   const grevId = cleanText(input.grevId, 58);
   const localUsername = cleanText(input.localUsername, 50);
   const localDisplayName = cleanText(input.localDisplayName, 50);
   if (!grevId || grevId.toLowerCase() !== context.grevId.toLowerCase() || !localUsername || !localDisplayName) {
-    return json({ ok:false, message:'The local Grev Home identity metadata is invalid.' }, 400);
+    return json({ ok:false, message:'The local Grevstation identity metadata is invalid.' }, 400);
   }
 
   const current = Math.floor(Date.now() / 1000);

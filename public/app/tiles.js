@@ -1,12 +1,12 @@
 // The grev.dad tile engine: one grid, one editor and one set of rules for Home and Profile, matching
-// Grev Home's own tile editor (8 columns, tiles 1–6 wide and 1–4 tall, up to 40 tiles, no overlaps).
+// Grevstation's own tile editor (8 columns, tiles 1–6 wide and 1–4 tall, up to 40 tiles, no overlaps).
 //
 // Editing works three ways, all driving the same actions:
 //  - mouse/touch: drag a tile to move it, drag its corner to resize, tap to select, double-tap to edit;
 //  - keyboard: arrows move the cursor, Enter picks a tile up or adds one on an empty cell, arrows move
 //    it, Enter drops it, Escape cancels, R resizes, E edits, Delete removes, Ctrl+Z / Ctrl+Y undo/redo;
 //  - controller: D-pad/left stick, A (pick up/drop/add), B (cancel), X (resize), Y (edit), View (remove),
-//    LB/RB (undo/redo), Menu (save) — the same buttons as Grev Home's tile editor.
+//    LB/RB (undo/redo), Menu (save) — the same buttons as Grevstation's tile editor.
 import { h, icon, sheet, toast, confirmSheet } from './ui.js';
 import { uuid } from './api.js';
 import { WIDGET_KINDS, renderWidget } from './widgets.js';
@@ -86,7 +86,9 @@ export function tileFace(tile, widgetData) {
     if (look.mediaOverlay !== 'none') face.classList.add(`overlay-${look.mediaOverlay}`);
   } else face.style.background = look.backgroundPrimary;
 
-  const title = tile.title ? h('h3', { class: 'tile-title', text: tile.title }) : null;
+  // Home layouts saved before the Grev Home -> Grevstation rename still carry the old default title.
+  const shown = tile.widget === 'grev-home' && tile.title === 'Get Grev Home' ? 'Get Grevstation' : tile.title;
+  const title = shown ? h('h3', { class: 'tile-title', text: shown }) : null;
   if (tile.widget) add(face, title ?? (tile.height > 1 ? h('h3', { class: 'tile-title', text: WIDGET_KINDS[tile.widget]?.label ?? 'Widget' }) : null), h('div', { class: 'tile-widget' }, renderWidget(tile.widget, widgetData)));
   else if (tile.tileType === 'stat') add(face, h('strong', { class: 'tile-stat', text: tile.statValue ?? '' }), title);
   else if (tile.tileType === 'link') {
