@@ -65,34 +65,57 @@ function linkPanel(redraw) {
 
 function listsPanel(device) {
   const panel = h('div', { class: 'stack' });
-  const open = new Set();
+  const shown = new Map();
+  let order = '';
   const load = async () => {
     const { lists } = await api(`/api/grevos/devices/${device.id}/lists`);
-    if (!panel.childElementCount) open.add(lists[0]?.id);
-    panel.replaceChildren(...lists.map(list => {
-      const left = list.items.filter(i => !i.done).length;
-      const add = h('input', { type: 'text', maxlength: '120', placeholder: 'Add something…', 'aria-label': `Add to ${list.name}`, autocomplete: 'off' });
-      const change = async (body) => {
-        try { await api(`/api/grevos/devices/${device.id}/send`, { method: 'POST', body: { kind: 'list', list: list.id, ...body } }); }
-        catch (error) { toast(error.message); }
-        await load().catch(error => toast(error.message));
-        if (body.text) panel.querySelector(`[data-list="${list.id}"] input`)?.focus(); // ready for the next thing
-      };
-      return h('details', { class: 'grevos-list', 'data-list': list.id, open: open.has(list.id), ontoggle: (e) => { if (e.target.open) open.add(list.id); else open.delete(list.id); } },
-        h('summary', {}, `${list.icon} ${list.name}`, h('span', { class: 'muted', text: left ? ` · ${left} left` : ' · all done' })),
-        h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); if (add.value.trim()) change({ text: add.value.trim() }); } },
-          add, h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Add')),
-        ...list.items.map(item => h('label', { class: item.done ? 'done' : '' },
-          // Just added here: it can be ticked once the screen has it, within a minute.
-          h('input', { type: 'checkbox', checked: item.done, disabled: !item.id, onchange: (e) => change({ item: item.id, done: e.target.checked }) }), item.text)));
-    }));
+    for (const list of lists) {
+      if (!shown.has(list.id)) shown.set(list.id, listView(device, list, !shown.size, load));
+      shown.get(list.id).paint(list);
+    }
+    const now = lists.map(list => list.id).join();
+    if (now !== order) panel.replaceChildren(...lists.map(list => shown.get(list.id).el));
+    order = now;
   };
   load().catch(() => {});
   const timer = setInterval(() => {
     if (!panel.isConnected) clearInterval(timer);
-    else if (!document.hidden && !panel.contains(document.activeElement)) load().catch(() => {});
+    else if (!document.hidden) load().catch(() => {});
   }, 30000);
   return panel;
+}
+
+// One list. Painting it again changes only its items, so it never takes away what is being typed.
+function listView(device, { id, name }, open, reload) {
+  const add = h('input', { type: 'text', maxlength: '120', placeholder: 'Add something…', 'aria-label': `Add to ${name}`, autocomplete: 'off' });
+  const change = async (body) => {
+    let sent = true;
+    try { await api(`/api/grevos/devices/${device.id}/send`, { method: 'POST', body: { kind: 'list', list: id, ...body } }); }
+    catch (error) { sent = false; toast(error.message); }
+    await reload().catch(error => toast(error.message));
+    return sent;
+  };
+  const title = h('summary', {});
+  const el = h('details', { class: 'grevos-list', open }, title,
+    h('form', { class: 'row', onsubmit: async (e) => {
+      e.preventDefault();
+      const text = add.value.trim();
+      if (!text) return;
+      add.value = '';
+      add.focus(); // ready for the next thing
+      if (!(await change({ text })) && !add.value) add.value = text;
+    } }, add, h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Add')));
+  let items = [];
+  const paint = (list) => {
+    const left = list.items.filter(i => !i.done).length;
+    title.replaceChildren(`${list.icon} ${list.name}`, h('span', { class: 'muted', text: left ? ` · ${left} left` : ' · all done' }));
+    items.forEach(item => item.remove());
+    items = list.items.map(item => h('label', { class: item.done ? 'done' : '' },
+      // Just added here: it can be ticked once the screen has it, within a minute.
+      h('input', { type: 'checkbox', checked: item.done, disabled: !item.id, onchange: (e) => change({ item: item.id, done: e.target.checked }) }), item.text));
+    el.append(...items);
+  };
+  return { el, paint };
 }
 
 function devicePanel(device, redraw) {
