@@ -377,3 +377,7 @@ dialog.sheet[open]::backdrop{animation:fade .25s ease both}
   .proj-card{gap:12px}
   .proj-logo{width:52px;height:52px}
 }
+.grevos-list summary{cursor:pointer;padding:10px 0;font-weight:600}
+.grevos-list label{display:flex;gap:12px;align-items:center;padding:10px 0;overflow-wrap:anywhere}
+.grevos-list label input{flex:none;width:22px;height:22px}
+.grevos-list label.done{opacity:.55;text-decoration:line-through}

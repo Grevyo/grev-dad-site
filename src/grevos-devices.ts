@@ -6,20 +6,24 @@
 //   GET  /api/grevos/device                                     -> this screen and its account (also a heartbeat)
 //   GET  /api/grevos/device/inbox                               -> things sent to this screen
 //   POST /api/grevos/device/inbox/ack {ids}                     -> mark them received
+//   POST /api/grevos/device/lists {lists}                       -> the household's shared lists, when they change
 //   POST /api/grevos/device/unlink                              -> the screen unlinks itself
 // Website side (signed-in member, same-origin):
 //   GET  /api/grevos/link/code/{code}                           -> which screen is asking
 //   POST /api/grevos/link/code/{code}/approve | /deny
 //   GET  /api/grevos/devices                                    -> my screens
 //   POST /api/grevos/devices/{id}/remove
+//   GET  /api/grevos/devices/{id}/lists                         -> that screen's shared lists
 //   POST /api/grevos/devices/{id}/send {kind:'video', link}     -> send a YouTube video to that screen
+//                                      {kind:'list', list, text} or {kind:'list', list, item, done} -> change a list
 import { sessionUser, type GrevHomeEnv } from './grev-home';
 import { base64Url, sha256, json } from './shared/http-security';
+import { readChange, readLists, withChanges } from './grevos-lists';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LINK_LIFETIME_SECONDS = 10 * 60;
 const MAX_DEVICES_PER_USER = 10;
-const MAX_PENDING_INBOX = 50;
+const MAX_PENDING = { video: 50, list: 500 }; // a whole shop, while the screen is off
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE_RE = /^[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$/i;
 const YOUTUBE_RE = /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S+$/i;
@@ -132,7 +136,7 @@ export async function handleGrevosDevices(request: Request, env: GrevHomeEnv): P
       return json({ ok: true, device: deviceJson(device), account: { username: device.username, displayName: device.display_name } });
     }
     if (path === '/api/grevos/device/inbox' && method === 'GET') {
-      const items = await db.prepare(`SELECT id,kind,payload,created_at FROM grevos_inbox WHERE device_id=? AND delivered_at IS NULL ORDER BY created_at LIMIT 50`)
+      const items = await db.prepare(`SELECT id,kind,payload,created_at FROM grevos_inbox WHERE device_id=? AND delivered_at IS NULL ORDER BY created_at,rowid LIMIT 50`)
         .bind(device.id).all<{ id: string; kind: string; payload: string; created_at: number }>();
       return json({ ok: true, items: items.results.map(i => ({ id: i.id, kind: i.kind, sentAt: i.created_at, ...safeParse(i.payload) })) });
     }
@@ -145,8 +149,14 @@ export async function handleGrevosDevices(request: Request, env: GrevHomeEnv): P
       }
       return json({ ok: true });
     }
+    if (path === '/api/grevos/device/lists' && method === 'POST') {
+      const lists = JSON.stringify(readLists((await body(request)).lists));
+      if (lists.length > 500_000) return json({ ok: false, message: 'Those lists are too long.' }, 413);
+      await db.prepare(`UPDATE grevos_devices SET lists=? WHERE id=?`).bind(lists, device.id).run();
+      return json({ ok: true });
+    }
     if (path === '/api/grevos/device/unlink' && method === 'POST') {
-      await db.prepare(`UPDATE grevos_devices SET revoked_at=?, token_hash=NULL WHERE id=?`).bind(now(), device.id).run();
+      await db.prepare(`UPDATE grevos_devices SET revoked_at=?, token_hash=NULL, lists=NULL WHERE id=?`).bind(now(), device.id).run();
       return json({ ok: true });
     }
     return json({ ok: false, message: 'Not found.' }, 404);
@@ -196,23 +206,39 @@ export async function handleGrevosDevices(request: Request, env: GrevHomeEnv): P
     return json({ ok: true, devices: rows.results.map(deviceJson) });
   }
 
+  const listsOf = path.match(/^\/api\/grevos\/devices\/([0-9a-f-]{36})\/lists$/i);
+  if (listsOf && method === 'GET') {
+    // The changes first: one the screen collects in between is then in the lists too, and does nothing twice.
+    const changes = await db.prepare(`SELECT payload FROM grevos_inbox WHERE device_id=? AND kind='list' AND delivered_at IS NULL ORDER BY created_at,rowid`)
+      .bind(listsOf[1]).all<{ payload: string }>();
+    const row = await db.prepare(`SELECT lists FROM grevos_devices WHERE id=? AND user_id=? AND revoked_at IS NULL`)
+      .bind(listsOf[1], user.id).first<{ lists: string | null }>();
+    if (!row) return json({ ok: false, message: 'That screen was not found.' }, 404);
+    const lists = readLists(row.lists ? JSON.parse(row.lists) : []);
+    return json({ ok: true, lists: withChanges(lists, changes.results.map(c => readChange(safeParse(c.payload))).filter(c => c !== null)) });
+  }
+
   const deviceMatch = path.match(/^\/api\/grevos\/devices\/([0-9a-f-]{36})\/(remove|send)$/i);
   if (deviceMatch && method === 'POST') {
     const device = await db.prepare(`SELECT id,user_id,name,household,version,created_at,last_seen_at FROM grevos_devices WHERE id=? AND user_id=? AND revoked_at IS NULL`)
       .bind(deviceMatch[1], user.id).first<DeviceRow>();
     if (!device) return json({ ok: false, message: 'That screen was not found.' }, 404);
     if (deviceMatch[2] === 'remove') {
-      await db.prepare(`UPDATE grevos_devices SET revoked_at=?, token_hash=NULL WHERE id=?`).bind(now(), device.id).run();
+      await db.prepare(`UPDATE grevos_devices SET revoked_at=?, token_hash=NULL, lists=NULL WHERE id=?`).bind(now(), device.id).run();
       return json({ ok: true });
     }
     const input = await body(request);
-    if (input.kind !== 'video') return json({ ok: false, message: 'Only YouTube videos can be sent for now.' }, 400);
+    const kind = input.kind;
+    if (kind !== 'video' && kind !== 'list') return json({ ok: false, message: 'Only YouTube videos and list changes can be sent.' }, 400);
+    const change = kind === 'list' ? readChange(input) : null;
+    if (kind === 'list' && !change) return json({ ok: false, message: 'That list change is not right.' }, 400);
     const link = clean(input.link, 300);
-    if (!YOUTUBE_RE.test(link)) return json({ ok: false, message: 'That is not a YouTube link. Copy the address of the video and try again.' }, 400);
-    const pending = await db.prepare(`SELECT COUNT(*) AS n FROM grevos_inbox WHERE device_id=? AND delivered_at IS NULL`).bind(device.id).first<{ n: number }>();
-    if ((pending?.n ?? 0) >= MAX_PENDING_INBOX) return json({ ok: false, message: 'That screen has not collected what was sent to it yet. Is it switched on?' }, 429);
+    if (kind === 'video' && !YOUTUBE_RE.test(link)) return json({ ok: false, message: 'That is not a YouTube link. Copy the address of the video and try again.' }, 400);
+    const pending = await db.prepare(`SELECT COUNT(*) AS n FROM grevos_inbox WHERE device_id=? AND kind=? AND delivered_at IS NULL`).bind(device.id, kind).first<{ n: number }>();
+    if ((pending?.n ?? 0) >= MAX_PENDING[kind]) return json({ ok: false, message: 'That screen has not collected what was sent to it yet. Is it switched on?' }, 429);
     await db.prepare(`INSERT INTO grevos_inbox(id,device_id,kind,payload,sent_by,created_at) VALUES(?,?,?,?,?,?)`)
-      .bind(crypto.randomUUID(), device.id, 'video', JSON.stringify({ link, from: user.displayName }), user.id, now()).run();
+      .bind(crypto.randomUUID(), device.id, kind, JSON.stringify(change ?? { link, from: user.displayName }), user.id, now()).run();
+    if (change) return json({ ok: true });
     return json({ ok: true, message: `Sent to ${device.name}. It appears in the YouTube Kitchen within a minute.` });
   }
 
