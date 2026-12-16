@@ -40,6 +40,7 @@ export async function handleGrevHomeCapabilitiesRequest(
       bestFriends:true,
       retroAchievements:true,
       messaging:true,
+      playInvites:true,
       cloudSaves:cloudSavesAvailable(env),
       offlineHistoryReplay:true,
       stalePresenceReplay:false

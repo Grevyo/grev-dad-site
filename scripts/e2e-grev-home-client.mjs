@@ -108,7 +108,7 @@ step('device link start, browser approval and token issue');
 const caps = expectOk(await call('GET', 'api/grev-home/capabilities'), 'capabilities');
 hasFields(caps, ['apiVersion', 'optional', 'environment', 'capabilities', 'limits'], 'GrevDadCapabilitiesApiResponse');
 assert.equal(caps.optional, true);
-for (const flag of ['linking', 'deviceTokens', 'tokenRotation', 'linkMetadataSync', 'cloudSaves', 'profileTileSync', 'messaging']) {
+for (const flag of ['linking', 'deviceTokens', 'tokenRotation', 'linkMetadataSync', 'cloudSaves', 'profileTileSync', 'messaging', 'playInvites']) {
   assert.equal(caps.capabilities[flag], true, `capability ${flag}`);
 }
 assert.ok(caps.limits.cloudSaveMaxBytes > 0);
@@ -162,6 +162,18 @@ hasFields(pageOfMessages.messages[0], ['id', 'senderUserId', 'body', 'createdAt'
 expectOk(await call('POST', `api/grev-home/messages/${alice.account.userId}/read`, { token:bob.accessToken, body:{ messageId } }), 'mark read');
 assert.equal(expectOk(await call('GET', 'api/grev-home/messages', { token:bob.accessToken }), 'inbox').conversations[0].unread, 0);
 step('messaging');
+
+// Play together invites (GrevDadAccountService play calls)
+const playInvite = { inviteId:randomUUID(), userId:bob.account.userId, system:'retroarch', platform:'SuperNintendo', gameTitle:'Test Game',
+  gameKey:'a'.repeat(64), core:'snes9x', coreKey:'b'.repeat(64), emulatorVersion:'1.22.2' };
+expectOk(await call('POST', 'api/grev-home/play/invites', { token:alice.accessToken, body:playInvite }), 'send invite');
+const invites = expectOk(await call('GET', 'api/grev-home/play/invites', { token:bob.accessToken }), 'invites').invites;
+hasFields(invites[0], ['id', 'role', 'friendUserId', 'friendName', 'system', 'platform', 'gameTitle', 'gameKey', 'core', 'coreKey', 'emulatorVersion', 'status', 'join', 'createdAt', 'expiresAt'], 'GrevDadPlayInvite');
+expectOk(await call('POST', `api/grev-home/play/invites/${playInvite.inviteId}/accept`, { token:bob.accessToken }), 'accept invite');
+expectOk(await call('POST', `api/grev-home/play/invites/${playInvite.inviteId}/ready`, { token:alice.accessToken, body:{ join:{ relay:'madrid', session:'AAECAwQFBgcICQoL' } } }), 'invite ready');
+assert.equal(expectOk(await call('GET', `api/grev-home/play/invites/${playInvite.inviteId}`, { token:bob.accessToken }), 'invite').invite.join.relay, 'madrid');
+expectOk(await call('POST', `api/grev-home/play/invites/${playInvite.inviteId}/cancel`, { token:alice.accessToken }), 'cancel invite');
+step('play together invites');
 
 // GrevDadProfileSyncService.SendBatchAsync then account-data restore
 const now = Math.floor(Date.now() / 1000);
