@@ -7,13 +7,13 @@ const REPO = 'Grevyo/Grev-Home';
 const PACKAGES = 'grevos-packages.tar.gz';
 // The Grevbian installer image. Releases before 0.2.7 called it GrevOS-installer-amd64.iso.
 const INSTALLERS = ['Grevbian-installer-amd64.iso', 'GrevOS-installer-amd64.iso'];
-const CACHE_SECONDS = 300;
+export const CACHE_SECONDS = 300;
 
 interface ReleaseAsset { name: string; size: number; browser_download_url: string }
-interface Release { tag_name: string; published_at: string; body: string | null; html_url: string; assets: ReleaseAsset[] }
+export interface Release { tag_name: string; published_at: string; body: string | null; html_url: string; assets: ReleaseAsset[] }
 
 /** Cloudflare caches GitHub's answers for a few minutes, so many devices checking at once is one GitHub call. */
-const cached = (url: string, accept: string) =>
+export const cached = (url: string, accept: string) =>
   fetch(url, { headers: { 'User-Agent': 'grev.dad', Accept: accept }, cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true } } as RequestInit);
 
 export async function handleGrevosUpdates(request: Request): Promise<Response | null> {

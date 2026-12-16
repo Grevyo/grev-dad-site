@@ -8,6 +8,7 @@ import { handleWebSocialRequest, sessionUser, type GrevHomeEnv } from './grev-ho
 import { handleWebMessages } from './grev-home-messages';
 import { json } from './shared/http-security';
 import { handleGrevosUpdates, installerDownloadUrl } from './grevos-updates';
+import { handleGrevstationUpdates } from './grevstation-updates';
 import { handleGrevosDevices } from './grevos-devices';
 
 interface AssetsBinding { fetch(request: Request): Promise<Response> }
@@ -58,6 +59,7 @@ export default {
     try {
       if (path.startsWith('/api/')) {
         const v2 = await handleGrevosUpdates(request)
+          ?? await handleGrevstationUpdates(request)
           ?? await handleGrevosDevices(request, env as unknown as GrevHomeEnv)
           ?? await handleWebSocialRequest(request, env as unknown as GrevHomeEnv)
           ?? await handleWebMessages(request, env as unknown as GrevHomeEnv)
