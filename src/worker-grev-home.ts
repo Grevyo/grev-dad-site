@@ -9,6 +9,7 @@ import { handleGrevHomeLinkMetadataRequest } from './grev-home-link-metadata';
 import { handleGrevHomeRequest, type GrevHomeEnv } from './grev-home';
 import { handleGrevHomeSavesRequest, type SaveBucket } from './grev-home-saves';
 import { handleGrevHomeSyncRequest } from './grev-home-sync';
+import { handleGrevHomePlay } from './grev-home-play';
 import { handleGrevHomeProfileRequest } from './profile-unified';
 import { handleGrevHomeTokenLifecycleRequest } from './grev-home-token-lifecycle';
 
@@ -31,6 +32,9 @@ export default {
 
         const messagesResponse = await handleGrevHomeMessages(request, env);
         if (messagesResponse) return messagesResponse;
+
+        const playResponse = await handleGrevHomePlay(request, env);
+        if (playResponse) return playResponse;
 
         const browserResponse = await handleGrevHomeBrowserAccountRequest(request, env);
         if (browserResponse) return browserResponse;
