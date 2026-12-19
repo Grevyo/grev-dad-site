@@ -260,10 +260,15 @@ try {
 
   const cardResponse = await handleGrevHomeRequest(new Request('https://grev.dad/api/grev-home/public-card', {
     method:'PUT',headers:{Authorization:`Bearer ${approved.accessToken}`,'Content-Type':'application/json'},
-    body:JSON.stringify({card:{theme:'violet',frame:'glow',avatarShape:'rounded',showXp:false}})
+    body:JSON.stringify({card:{theme:'violet',frame:'glow',avatarShape:'rounded',showXp:false,animation:'Lightning',scene:'grevbounce',backdropScene:'moonbase'}})
   }), env);
   assert.equal(cardResponse.status, 200);
-  assert.equal((await readJson(cardResponse)).card.theme, 'violet');
+  const savedCard = (await readJson(cardResponse)).card;
+  assert.equal(savedCard.theme, 'violet');
+  // Grevstation's tile style is kept (lowercased) and an unknown scene falls back to none.
+  assert.equal(savedCard.animation, 'lightning');
+  assert.equal(savedCard.scene, 'grevbounce');
+  assert.equal(savedCard.backdropScene, 'none');
 
   const syncBundle = join(buildDirectory,'sync.mjs');
   await build({entryPoints:['src/grev-home-sync.ts'],bundle:true,platform:'node',format:'esm',outfile:syncBundle});

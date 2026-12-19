@@ -141,6 +141,16 @@ async function ensureFriendCode(db: D1Executor, userId: string): Promise<string>
 const CARD_THEMES = new Set(['grev','midnight','ember','aurora','violet','mono','ocean','rose','forest','gold','custom']);
 const CARD_FRAMES = new Set(['role','clean','glow','double']);
 const AVATAR_SHAPES = new Set(['circle','rounded','square']);
+// Grevstation's profile tile style, so friends see what the player picked. These mirror
+// ProfileTileAnimation and ProfileTileScene in Grevstation (lowercase); unknown values become 'none'.
+const CARD_ANIMATIONS = new Set(['none','shimmer','pulse','heartbeat','aurora','drift','sparkle',
+  'lightning','glitch','embers','rainbow','rays','snow','matrix','neonedge','bassthump','confetti']);
+const CARD_SCENES = new Set(['none','forestrun','football','skylineflight','nightsky','beach','grevbounce',
+  'neonhighway','raincity','warp','underwater','racing']);
+function cardChoice(value: unknown, allowed: Set<string>): string {
+  const choice = String(value ?? 'none').toLowerCase();
+  return allowed.has(choice) ? choice : 'none';
+}
 export function cleanPublicCard(value: unknown): Record<string, unknown> {
   const input = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string,unknown> : {};
   const theme = String(input.theme ?? 'grev').toLowerCase();
@@ -156,7 +166,10 @@ export function cleanPublicCard(value: unknown): Record<string, unknown> {
     showPlaytime: input.showPlaytime !== false,
     showSessions: input.showSessions !== false,
     showStatus: input.showStatus !== false,
-    statusMessage: cleanText(input.statusMessage,60)
+    statusMessage: cleanText(input.statusMessage,60),
+    animation: cardChoice(input.animation, CARD_ANIMATIONS),
+    scene: cardChoice(input.scene, CARD_SCENES),
+    backdropScene: cardChoice(input.backdropScene, CARD_SCENES)
   };
 }
 
