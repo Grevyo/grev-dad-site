@@ -38,6 +38,18 @@
     card?.prepend(note);
   }
 
+  // Sent here by GCSTV: say so, and that they'll go back afterwards.
+  if (safeNext?.startsWith('/connect/gcstv')) {
+    document.querySelector('.grev-home-download')?.remove();
+    const note = document.createElement('div');
+    note.className = 'link-context';
+    note.innerHTML = '<strong>Continue to GCSTV</strong><span></span>';
+    note.querySelector('span').textContent = document.getElementById('signup-form')
+      ? 'Create your grev.dad account and you will go straight back to GCSTV.'
+      : 'GCSTV uses your grev.dad account. Log in, or create one, and you will go straight back.';
+    document.querySelector('.auth-card')?.prepend(note);
+  }
+
   const message = document.getElementById('message');
   const wire = (id, endpoint, build, fallback) => {
     const form = document.getElementById(id);

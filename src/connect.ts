@@ -2,7 +2,7 @@
 //
 //   GCSTV sends someone to /connect/gcstv with a random state and a SHA-256 challenge.
 //   Signed in here, they go straight back with a code that works once, for a minute.
-//   GCSTV's server swaps the code and the secret behind the challenge for who they are.
+//   GCSTV's server swaps the code and the secret behind the challenge for who they are, and whether they're an admin here.
 //
 // GCSTV never sees a password or a grev.dad session, and codes only ever go to the fixed address below.
 import type { D1Database } from './shared/d1-types';
@@ -37,7 +37,9 @@ export async function handleConnectApi(request: Request, env: ConnectEnv, at = s
   const row = await env.DB.prepare('DELETE FROM connect_codes WHERE code_hash=? RETURNING user_id,challenge,expires_at')
     .bind(await sha256(code)).first<{ user_id: string; challenge: string; expires_at: number }>();
   if (!row || row.expires_at <= at || row.challenge !== await sha256(verifier)) return refused();
-  const user = await env.DB.prepare("SELECT id,username,display_name FROM users WHERE id=? AND status='active'")
-    .bind(row.user_id).first<{ id: string; username: string; display_name: string }>();
-  return user ? json({ ok: true, user: { id: user.id, username: user.username, displayName: user.display_name } }) : refused();
+  const user = await env.DB.prepare(`SELECT u.id,u.username,u.display_name,
+      CASE WHEN u.is_owner=1 OR EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_id='role-admin') THEN 1 ELSE 0 END AS is_admin
+    FROM users u WHERE u.id=? AND u.status='active'`)
+    .bind(row.user_id).first<{ id: string; username: string; display_name: string; is_admin: number }>();
+  return user ? json({ ok: true, user: { id: user.id, username: user.username, displayName: user.display_name, isAdmin: Boolean(user.is_admin) } }) : refused();
 }
