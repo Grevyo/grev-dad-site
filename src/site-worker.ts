@@ -10,6 +10,7 @@ import { json } from './shared/http-security';
 import { handleGrevosUpdates, installerDownloadUrl } from './grevos-updates';
 import { handleGrevstationUpdates } from './grevstation-updates';
 import { handleGrevosDevices } from './grevos-devices';
+import { connectRedirect, handleConnectApi } from './connect';
 
 interface AssetsBinding { fetch(request: Request): Promise<Response> }
 type Env = SiteEnv & { ASSETS: AssetsBinding };
@@ -63,6 +64,7 @@ export default {
           ?? await handleGrevosDevices(request, env as unknown as GrevHomeEnv)
           ?? await handleWebSocialRequest(request, env as unknown as GrevHomeEnv)
           ?? await handleWebMessages(request, env as unknown as GrevHomeEnv)
+          ?? await handleConnectApi(request, env)
           ?? await handleSiteApiRequest(request, env)
           ?? await handleAccountApi(request, env as unknown as AccountEnv);
         if (v2) return v2;
@@ -84,6 +86,11 @@ export default {
       const user = await sessionUser(request, env as unknown as GrevHomeEnv);
       if (path === '/' || path === '/login') return user ? redirect(safeNext(url) ?? '/home') : withPageHeaders(await asset(env, request, '/login.html'));
       if (path === '/signup') return user ? redirect('/home') : withPageHeaders(await asset(env, request, '/signup.html'));
+      // GCSTV's "Continue with Grev.dad" (see connect.ts).
+      if (path === '/connect/gcstv') {
+        if (!user) return redirect(`/login?next=${encodeURIComponent(path + url.search)}`);
+        return redirect(await connectRedirect(url, env, user.id) ?? '/home');
+      }
       if (path === '/profile' && user) return redirect(`/profile/${encodeURIComponent(user.username)}`);
       if (APP_ROUTES.some(pattern => pattern.test(path))) {
         if (!user) return redirect(`/login?next=${encodeURIComponent(path + url.search)}`);
